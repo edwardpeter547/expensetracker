@@ -18,7 +18,7 @@
 ### Categories and budgets
 - Categories may be system-provided or user-defined, with optional subcategories.
 - Basic budgets support monthly periods and budget-vs-actual reporting; advanced budgets (rollover, flexible periods, templates) arrive later.
-- Budget spending aggregates only transactions in the correct category and period.
+- Budget spending aggregates only transactions explicitly assigned to that budget through `budgetId`, in the correct category and period.
 
 ### Recurring transactions and alerts
 - Recurring rules define frequency, next occurrence, amount, and category.

@@ -67,10 +67,11 @@ The proposed `Account` entity represents a source of transactions.
 - **Transaction relationship:** an `Account` contains many `Transaction`s; a transaction belongs to exactly one account.
 
 ## Transactions and categories
-- **Initial domain:** one transaction has exactly one category (many-to-one). This matches the current single `Transaction.category` string and keeps budget aggregation unambiguous.
+- **Initial domain:** one transaction has exactly one category (many-to-one). Categories classify transactions for filtering, reporting, and expenditure grouping.
 - **Future capability:** transaction splitting is a separate feature that would introduce a transaction-split line model, not a many-to-many `Transaction`↔`Category` link.
-- **Manual itemization:** `TransactionItem` rows persist user-entered line items for display and receipt reconciliation. They do not participate in budget aggregation; budgets still aggregate `Transaction.categoryId`.
-- **Existing mismatch:** today `Transaction.category` is a string while `Budget.categoryId` references the `Category` table. These must be aligned (either normalize transactions to a category relation or change budget scoping) before budget aggregation can be correct.
+- **Budget allocation:** budgets are explicit spending plans linked to a category. A transaction may carry one nullable `budgetId`; only that explicit assignment contributes to the budget. A category match alone never allocates expenditure.
+- **Manual itemization:** `TransactionItem` rows persist user-entered line items for display and receipt reconciliation. They do not participate in budget aggregation.
+- **Category compatibility:** `Budget.categoryId` scopes which budgets are selectable for a transaction category. The legacy `Transaction.category` string remains a display field; `Transaction.categoryId` is the normalized category reference.
 - **Subcategories:** introduced later as a parent/child relationship within `Category`, not as additional transaction links.
 
 ## Financial correctness invariants
@@ -82,6 +83,7 @@ Conceptual invariants for future implementation:
 - **Income and expenses:** sign convention is explicit; `transType` distinguishes income/expense rather than sign alone.
 - **Transaction dates:** store timestamps in UTC; derive financial periods from the user's timezone.
 - **Budget periods:** period boundaries are deterministic and timezone-aware; rollover rules are explicit.
+- **Budget date semantics (current):** individual budget spending uses calendar period boundaries (`WEEKLY`, `MONTHLY`, `YEARLY`). A budget's creation timestamp does not narrow a recurring calendar period, and explicit custom `startDate` filtering requires further architectural definition. `endDate` remains inclusive of its final day. Assignment-time date eligibility is deferred.
 - **Idempotency:** duplicate submissions and sync retries must not create duplicate transactions.
 - **Duplicate prevention:** deterministic matching (amount, account, date window, normalized description) with user confirmation before automatic deduplication.
 - **Balance reconciliation:** account balance equals opening balance plus the sum of cleared transaction legs within the account's currency.

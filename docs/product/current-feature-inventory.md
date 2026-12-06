@@ -62,7 +62,7 @@
 | Category list/create/delete (backend) | Source only | `src/backend/src/controllers/category.controller.js`, `src/backend/src/services/category.service.js` |
 | Category get/update (backend) | Partial | update route `PUT /` lacks `:id`; see `src/backend/src/routes/v1/category.routes.js` |
 | Budget CRUD (backend) | Partial | `src/backend/src/controllers/budget.controller.js`, `src/backend/src/services/budget.service.js` |
-| Budget spending calculation | Partial | `getBudgetWithSpending` filters by `categoryId`, which does not exist on `Transaction` |
+| Budget spending calculation | Implemented | `getBudgetWithSpending` filters by explicit `budgetId` and currency |
 | Mobile categories / budgets UI | Placeholder | empty `src/mobile/app/(tabs)/budgets.tsx`; no category screen |
 | Budget alerts | Partial | `alertThreshold` field and `BUDGET_ACTIONS` constants exist; no delivery logic |
 | Subcategories / rollover / templates | Not implemented | — |
