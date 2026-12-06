@@ -35,24 +35,27 @@ export const getBudgetWithSpending = async (budgets, currentDate, userId, timeZo
     const budgetWithSpending = await Promise.all(
         budgets.map(async (budget) => {
             const {start: periodStart, end: periodEnd} = getPeriodBounds(currentDate, budget.period, timeZone);
-            let startDate = periodStart;
+            const startDate = periodStart;
             let nextPeriod = periodEnd;
 
-            // If budget has custom dates, use those
-            if(budget.startDate > startDate) startDate = budget.startDate;
+            // Recurring periods use the calendar boundaries. The schema's
+            // `startDate` defaults to the creation instant, which is a
+            // creation timestamp rather than a custom range, so it must not
+            // narrow the period and exclude earlier qualifying transactions.
+            // A custom end date (nullable) stays inclusive of its final day.
             if(budget.endDate) nextPeriod = new Date(budget.endDate.getTime() + 86400000)
 
-            // Spending is matched by categoryId and the budget's own currency,
-            // so different currencies are never summed. Historical rows with a
-            // missing categoryId or currency contribute zero spending until
-            // they are reconciled.
+            // Spending is matched by the explicit budget id and the budget's
+            // own currency, so a category match alone never consumes a budget
+            // and different currencies are never summed. Historical rows with
+            // a missing currency contribute zero spending until they are
+            // reconciled.
             let spent = new Prisma.Decimal(0);
-            const categoryId = budget.categoryId;
-            if(categoryId && budget.currency){
+            if(budget.currency){
                 const spending = await prisma.transaction.aggregate({
                     where: {
                         userId: userId,
-                        categoryId: categoryId,
+                        budgetId: budget.id,
                         transType: "EXPENSE",
                         currency: budget.currency,
                         transactionDate: {gte: startDate, lt: nextPeriod },
@@ -120,11 +123,13 @@ export const addBudget = async (budgetData) => {
 export const checkBudget = async (userId, categoryId, period) => {
     return await prisma.budget.findUnique({
         where: {
-            userId: userId,
-            categoryId: categoryId,
-            period: period
-        }
-    })
+            userId_categoryId_period: {
+                userId,
+                categoryId,
+                period,
+            },
+        },
+    });
 }
 
 /**
@@ -139,6 +144,81 @@ export const budgetExists = async (userId, budgetId) => {
         where: {id: budgetId, userId: userId}
     });
 }
+
+/**
+ * Validate that a budget can be linked to a transaction.
+ *
+ * A budget must belong to the caller, match the transaction's category and
+ * currency, and only be attached to an expense. New assignments additionally
+ * require the budget to be active. Retained historical associations skip the
+ * active check so unrelated edits to old records are not blocked, and skip
+ * strict currency matching when either side has no stored currency.
+ *
+ * @param {number} userId The owning user id.
+ * @param {string|null|undefined} budgetId The candidate budget id.
+ * @param {{categoryId: (string|null), transType: string, currency: (string|null)}} transaction The transaction context.
+ * @param {{newAssignment?: boolean}} [options] Validation mode.
+ * @returns {Promise<object|null>} The validated budget, or null when no id.
+ * @throws {AppError} When the assignment is invalid.
+ */
+export const assertBudgetAssignment = async (
+    userId,
+    budgetId,
+    transaction,
+    {newAssignment = true} = {},
+) => {
+    if (!budgetId) return null;
+
+    const budget = await budgetExists(userId, budgetId);
+    if (!budget) {
+        throw new AppError('Budget not found', StatusCodes.NOT_FOUND, null, {
+            code: ERROR_CODES.BUDGET_NOT_FOUND,
+        });
+    }
+
+    if (newAssignment && !budget.isActive) {
+        throw new AppError('Budget is not active', StatusCodes.BAD_REQUEST, null, {
+            code: ERROR_CODES.BUDGET_INACTIVE,
+        });
+    }
+
+    if (budget.categoryId !== transaction.categoryId) {
+        throw new AppError(
+            'Budget does not belong to the selected category',
+            StatusCodes.BAD_REQUEST,
+            null,
+            {code: ERROR_CODES.BUDGET_CATEGORY_MISMATCH},
+        );
+    }
+
+    if (transaction.transType !== 'EXPENSE') {
+        throw new AppError(
+            'Only expense transactions can be assigned to a budget',
+            StatusCodes.BAD_REQUEST,
+            null,
+            {code: ERROR_CODES.BUDGET_TYPE_MISMATCH},
+        );
+    }
+
+    const currencyMismatch =
+        !budget.currency
+        || !transaction.currency
+        || budget.currency !== transaction.currency;
+
+    // New assignments always require an exact same-currency match. Retained
+    // associations only reject a mismatch when both sides carry a currency,
+    // preserving legacy rows whose currency is absent.
+    if (currencyMismatch && (newAssignment || (budget.currency && transaction.currency))) {
+        throw new AppError(
+            'Budget currency does not match the transaction currency',
+            StatusCodes.BAD_REQUEST,
+            null,
+            {code: ERROR_CODES.BUDGET_CURRENCY_MISMATCH},
+        );
+    }
+
+    return budget;
+};
 
 /**
  * Atomically update an owned budget.

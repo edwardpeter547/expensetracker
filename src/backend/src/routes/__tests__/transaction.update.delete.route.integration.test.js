@@ -418,6 +418,7 @@ describeDb('transaction update/delete routes (HTTP, real PostgreSQL)', () => {
             type: 'EXPENSE',
             category: category.name,
             categoryId: category.id,
+            budgetId: budget.id,
             date: new Date().toISOString(),
         });
 

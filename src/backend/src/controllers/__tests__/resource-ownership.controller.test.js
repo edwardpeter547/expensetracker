@@ -28,6 +28,7 @@ const mockTransactionService = {
 
 const mockBudgetService = {
     addBudget: jest.fn(),
+    assertBudgetAssignment: jest.fn(),
     budgetExists: jest.fn(),
     checkBudget: jest.fn(),
     deleteBudgetRecord: jest.fn(),
@@ -129,6 +130,14 @@ describe('transaction controller ownership', () => {
     });
 
     test('updateTransaction passes the trusted userId to the service', async () => {
+        mockTransactionService.getTransactionById.mockResolvedValue({
+            id: 't1',
+            userId: 1,
+            transType: 'EXPENSE',
+            categoryId: null,
+            currency: 'USD',
+            budgetId: null,
+        });
         mockTransactionService.updateTransactionRecord.mockResolvedValue({ id: 't1' });
         const { json, status } = makeResponse();
         const req = { params: { id: 't1' }, body: { amount: 200, userId: 999 }, user: { id: 1 } };
@@ -176,6 +185,87 @@ describe('transaction controller ownership', () => {
         );
         expect(status).toHaveBeenCalledWith(201);
         expect(json.mock.calls[0][0].errors).toBeNull();
+    });
+
+    /**
+     * A valid explicit budget assignment must be validated with the final
+     * category, expense type, and currency before the transaction is created.
+     */
+    test('createTransaction validates a valid explicit budget assignment', async () => {
+        mockCategoryService.getCategoryRecord.mockResolvedValue({
+            id: 'c1',
+            name: 'Food',
+            isSystem: false,
+            userId: 1,
+        });
+        mockBudgetService.assertBudgetAssignment.mockResolvedValue({
+            id: 'b1',
+            userId: 1,
+            categoryId: 'c1',
+            isActive: true,
+            currency: 'USD',
+        });
+        mockTransactionService.createTransactionRecord.mockResolvedValue({ id: 't1' });
+        const { json, status } = makeResponse();
+        const req = {
+            body: {
+                amount: 80,
+                title: 'Lunch',
+                type: 'EXPENSE',
+                category: 'Food',
+                categoryId: 'c1',
+                currency: 'USD',
+                budgetId: 'b1',
+                date: '2026-01-01T00:00:00.000Z',
+            },
+            user: { id: 1, currency: 'USD' },
+        };
+
+        await transactionController.createTransaction(req, { status, json }, jest.fn());
+        await flushAsync();
+
+        expect(mockBudgetService.assertBudgetAssignment).toHaveBeenCalledWith(
+            1,
+            'b1',
+            {
+                categoryId: 'c1',
+                transType: 'EXPENSE',
+                currency: 'USD',
+            },
+            {newAssignment: true},
+        );
+        expect(mockTransactionService.createTransactionRecord).toHaveBeenCalledWith(
+            expect.objectContaining({budgetId: 'b1', categoryId: 'c1'}),
+            undefined,
+        );
+        expect(status).toHaveBeenCalledWith(201);
+    });
+
+    /**
+     * Transaction creation must persist the validated client currency so a
+     * transaction and its category budget can be aggregated in one currency.
+     */
+    test('createTransaction persists the client currency', async () => {
+        mockTransactionService.createTransactionRecord.mockResolvedValue({ id: 't1' });
+        const { json, status } = makeResponse();
+        const req = {
+            body: {
+                amount: 50,
+                type: 'EXPENSE',
+                category: 'Entertainment',
+                currency: 'GBP',
+                date: '2026-11-15T12:00:00.000Z',
+            },
+            user: { id: 1, currency: 'USD' },
+        };
+
+        await transactionController.createTransaction(req, { status, json }, jest.fn());
+        await flushAsync();
+
+        expect(mockTransactionService.createTransactionRecord).toHaveBeenCalledWith(
+            expect.objectContaining({ currency: 'GBP' }),
+            undefined,
+        );
     });
 });
 
@@ -254,6 +344,42 @@ describe('budget controller ownership', () => {
         expect(json).not.toHaveBeenCalled();
         expect(next).toHaveBeenCalledTimes(1);
         expect(next.mock.calls[0][0].statusCode).toBe(404);
+    });
+
+    /**
+     * A budget and its transactions must share one financial currency. The
+     * controller prefers the validated client currency and falls back to the
+     * authenticated profile currency, so the mobile budget form's ISO code is
+     * preserved.
+     */
+    test('createBudget prefers the client currency and falls back to the profile currency', async () => {
+        mockCategoryService.getCategoryRecord.mockResolvedValue({ id: 'c1', name: 'Food' });
+        mockBudgetService.checkBudget.mockResolvedValue(null);
+        mockBudgetService.addBudget.mockResolvedValue({ id: 'b1' });
+        const { json, status } = makeResponse();
+        const req = {
+            body: { amount: '300', categoryId: 'c1', period: 'MONTHLY', currency: 'GBP' },
+            user: { id: 1, currency: 'USD' },
+        };
+
+        await budgetController.createBudget(req, { status, json }, jest.fn());
+        await flushAsync();
+
+        expect(mockBudgetService.addBudget).toHaveBeenCalledWith(
+            expect.objectContaining({ currency: 'GBP' }),
+        );
+
+        const fallbackReq = {
+            body: { amount: '300', categoryId: 'c1', period: 'MONTHLY' },
+            user: { id: 1, currency: 'USD' },
+        };
+
+        await budgetController.createBudget(fallbackReq, { status, json }, jest.fn());
+        await flushAsync();
+
+        expect(mockBudgetService.addBudget).toHaveBeenLastCalledWith(
+            expect.objectContaining({ currency: 'USD' }),
+        );
     });
 
     test('deleteBudget passes the trusted userId into the soft delete', async () => {

@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { decimalAmount } from "./common.validation.js";
+import { currencyCode, decimalAmount } from "./common.validation.js";
 
 /**
  * Schema for validating transaction creation requests
@@ -20,11 +20,12 @@ export const createTransactionSchema = Joi.object({
     type: Joi.string().valid('INCOME', 'EXPENSE').required(),
     category: Joi.string().required(),
     categoryId: Joi.string(),
+    currency: currencyCode(),
     description: Joi.string().max(500),
     date: Joi.date().iso(),
     receiptUrl: Joi.string().uri(),
     location: Joi.string(),
-    budgetId: Joi.string(),
+    budgetId: Joi.string().allow(null),
     merchant: Joi.object({
         name: Joi.string().trim().max(120),
         address: Joi.string().max(500),
@@ -61,6 +62,7 @@ export const updateTransactionSchema = Joi.object({
     type: Joi.string().valid('INCOME', 'EXPENSE'),
     category: Joi.string(),
     categoryId: Joi.string(),
+    currency: currencyCode(),
     description: Joi.string().max(500).allow(null),
     date: Joi.date().iso(),
     receiptUrl: Joi.string().uri().allow(null),

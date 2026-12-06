@@ -7,7 +7,7 @@ import {
     updateTransactionRecord
 } from "../services/transaction.service.js";
 import { getCategoryRecord } from "../services/category.service.js";
-import { budgetExists } from "../services/budget.service.js";
+import { assertBudgetAssignment } from "../services/budget.service.js";
 import AppError from "../utils/appError.js";
 import catchAsync from "../utils/catchAsync.js";
 import { parseDate } from "../utils/helpers.js";
@@ -69,7 +69,7 @@ export const getTransaction = catchAsync(async (request, response) => {
  */
 export const createTransaction = catchAsync(async (request, response) => {
 
-    const {amount, title, type, category, categoryId, description, receiptUrl, date, location, merchant, items, budgetId} = request.body;
+    const {amount, title, type, category, categoryId, currency, description, receiptUrl, date, location, merchant, items, budgetId} = request.body;
     const userId = request.user?.id;
 
     let resolvedCategoryId = categoryId ?? null;
@@ -83,17 +83,19 @@ export const createTransaction = catchAsync(async (request, response) => {
         resolvedCategoryName = categoryRecord.name;
     }
 
+    const resolvedCurrency = currency || request.user?.currency || 'USD';
     if(budgetId){
-        const budget = await budgetExists(userId, budgetId);
-        if(!budget){
-            throw new AppError("Budget not found", StatusCodes.NOT_FOUND, null, {code: ERROR_CODES.BUDGET_NOT_FOUND});
-        }
+        await assertBudgetAssignment(userId, budgetId, {
+            categoryId: resolvedCategoryId,
+            transType: type,
+            currency: resolvedCurrency,
+        }, {newAssignment: true});
     }
 
     const transactionData = {
         userId: userId,
         amount: amount,
-        currency: request.user?.currency || 'USD',
+        currency: resolvedCurrency,
         transType: type,
         title: title,
         category: resolvedCategoryName,
@@ -160,6 +162,7 @@ export const updateTransaction = catchAsync(async (request, response) => {
         type, 
         category, 
         categoryId, 
+        currency,
         description, 
         receiptUrl, 
         date, 
@@ -167,6 +170,11 @@ export const updateTransaction = catchAsync(async (request, response) => {
         merchant, 
         items, 
         budgetId } = request.body;
+
+    const existingTransaction = await getTransactionById(id, userId);
+    if(!existingTransaction){
+        throw new AppError("Transaction not found", StatusCodes.NOT_FOUND, null, {code: ERROR_CODES.TRANSACTION_NOT_FOUND});
+    }
 
     let resolvedCategory = {};
     if(categoryId){
@@ -180,19 +188,28 @@ export const updateTransaction = catchAsync(async (request, response) => {
         };
     }
 
-    if(budgetId !== undefined){
-        if(budgetId){
-            const budget = await budgetExists(userId, budgetId);
-            if(!budget){
-                throw new AppError("Budget not found", StatusCodes.NOT_FOUND, null, {code: ERROR_CODES.BUDGET_NOT_FOUND});
-            }
-        }
+    const finalCategoryId = categoryId
+        ? resolvedCategory.categoryId
+        : (existingTransaction.categoryId ?? null);
+    const finalTransType = type ?? existingTransaction.transType;
+    const finalCurrency = currency ?? existingTransaction.currency;
+    const finalBudgetId = budgetId !== undefined
+        ? (budgetId ?? null)
+        : (existingTransaction.budgetId ?? null);
+
+    if(finalBudgetId){
+        await assertBudgetAssignment(userId, finalBudgetId, {
+            categoryId: finalCategoryId,
+            transType: finalTransType,
+            currency: finalCurrency,
+        }, {newAssignment: budgetId !== undefined && budgetId !== null});
     }
 
     const transactionData = {
         ...(amount !== undefined && { amount }),
         ...(title !== undefined && { title }),
         ...(type !== undefined && {transType: type}),
+        ...(currency !== undefined && {currency}),
         ...(category !== undefined && {category}),
         ...resolvedCategory,
         ...(description !== undefined && {description}),
