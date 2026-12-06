@@ -7,13 +7,14 @@
 
 import type { PlanningBudget } from '@/types/planning';
 import type { PlanningTransactionItem } from '@/utils/planning';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MoneyText } from '@/components/ui/MoneyText';
 import {
     PlanningBarChart,
     PlanningButton,
     PlanningCard,
+    PlanningIcon,
     PlanningIconTile,
     PlanningProgress,
     PlanningScreen,
@@ -38,6 +39,7 @@ const BudgetDetailScreen = ({
     language,
     onBack,
     onSeeAll,
+    onTransactionPress,
 }: {
     budget: PlanningBudget;
     weeklyValues: number[];
@@ -46,6 +48,7 @@ const BudgetDetailScreen = ({
     language: string;
     onBack: () => void;
     onSeeAll: () => void;
+    onTransactionPress: (id: string) => void;
 }) => {
     const { t } = useTranslation('planning');
     const usedPercent = budget.limit > 0 ? Math.round((budget.spent / budget.limit) * 100) : 0;
@@ -88,7 +91,7 @@ const BudgetDetailScreen = ({
                             language={language}
                             style={{ color: planningColors.emerald, fontWeight: '700', fontSize: 14 }}
                         />
-                        {' '}{t('remainingLabel')}
+                        {' '}{t('left')}
                     </Text>
                 </View>
             </PlanningCard>
@@ -104,7 +107,13 @@ const BudgetDetailScreen = ({
                     <Text style={planningStyles.muted}>{t('No recent transactions for this category.')}</Text>
                 ) : (
                     transactions.map((transaction) => (
-                        <View key={transaction.id} style={[planningStyles.row, { gap: 12 }]}>
+                        <TouchableOpacity
+                            key={transaction.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={transaction.title}
+                            onPress={() => onTransactionPress(transaction.id)}
+                            style={[planningStyles.row, styles.transactionRow]}
+                        >
                             <PlanningIconTile
                                 icon={transaction.icon}
                                 color={transaction.color}
@@ -123,7 +132,8 @@ const BudgetDetailScreen = ({
                                     style={planningStyles.body}
                                 />
                             </Text>
-                        </View>
+                            <PlanningIcon name="chevron-right" size={18} color="#A1ADBD" />
+                        </TouchableOpacity>
                     ))
                 )}
                 <PlanningButton label={t('See All Transactions')} outline onPress={onSeeAll} />
@@ -131,5 +141,13 @@ const BudgetDetailScreen = ({
         </PlanningScreen>
     );
 };
+
+/** Local Budget Detail styles. */
+const styles = StyleSheet.create({
+    transactionRow: {
+        gap: 12,
+        paddingVertical: 6,
+    },
+});
 
 export default BudgetDetailScreen;

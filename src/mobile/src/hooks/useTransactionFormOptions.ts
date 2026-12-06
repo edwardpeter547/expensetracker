@@ -7,6 +7,7 @@
 import { normalizeApiError } from '@/api/errors';
 import { budgetDataSource, categoryDataSource } from '@/contracts';
 import type { Budget, Category } from '@/types/transaction';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** State exposed by the form options hook. */
@@ -29,6 +30,7 @@ export const useTransactionFormOptions = (): UseTransactionFormOptionsResult => 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const requestSequence = useRef(0);
+    const firstFocus = useRef(true);
 
     const load = useCallback(async (): Promise<void> => {
         const sequence = ++requestSequence.current;
@@ -58,6 +60,16 @@ export const useTransactionFormOptions = (): UseTransactionFormOptionsResult => 
     useEffect(() => {
         void load();
     }, [load]);
+
+    useFocusEffect(
+        useCallback(() => {
+            if (firstFocus.current) {
+                firstFocus.current = false;
+                return;
+            }
+            void load();
+        }, [load]),
+    );
 
     return { categories, budgets, loading, error, reload: load };
 };

@@ -3,10 +3,11 @@
  */
 
 import { act, create } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import type { ReactElement } from 'react';
 import i18n from '@/i18n';
 import BudgetsScreen from '@/components/planning/BudgetsScreen';
+import { PlanningScreen } from '@/components/planning/PlanningUI';
 
 jest.mock('@expo/vector-icons', () => {
     const Ionicons = () => null;
@@ -61,15 +62,40 @@ describe('Planning budgets screen', () => {
                 currency="GBP"
                 language="fr"
                 notice={null}
+                categories={[]}
+                categoriesLoading={false}
+                categoriesError={null}
                 onBack={jest.fn()}
                 onRetry={jest.fn()}
+                onRetryCategories={jest.fn()}
                 onSelectBudget={jest.fn()}
-                onCreate={jest.fn()}
+                onCreate={jest.fn(async () => undefined)}
             />,
         );
 
         const text = allText(tree);
         expect(text).toContain('Gérez vos limites de dépenses');
         expect(text).toContain('Aucun budget pour le moment.');
+    });
+
+    /**
+     * The restored Planning shell header must use the dashboard navy palette.
+     */
+    it('renders the navy Planning header background', () => {
+        const tree = render(
+            <PlanningScreen title="Planning" subtitle="Your money, thoughtfully planned.">
+                <Text>content</Text>
+            </PlanningScreen>,
+        );
+
+        const hostStyles = tree.root
+            .findAllByType(View)
+            .flatMap((node) => {
+                const style = node.props.style;
+                return Array.isArray(style) ? style : [style];
+            })
+            .filter((style): style is Record<string, unknown> => Boolean(style));
+
+        expect(hostStyles.some((style) => style.backgroundColor === '#091525')).toBe(true);
     });
 });
