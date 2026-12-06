@@ -28,6 +28,35 @@ describe('localizeErrorMessage', () => {
     });
 
     /**
+     * The four explicit-assignment error codes must resolve to their authored
+     * English catalogue entries rather than the raw fallback message.
+     */
+    test('localizes budget assignment codes in English', () => {
+        expect(localizeErrorMessage('BUDGET_INACTIVE', 'en', null, 'fallback'))
+            .toBe('This budget is no longer active');
+        expect(localizeErrorMessage('BUDGET_CATEGORY_MISMATCH', 'en', null, 'fallback'))
+            .toBe('This budget does not belong to the selected category');
+        expect(localizeErrorMessage('BUDGET_TYPE_MISMATCH', 'en', null, 'fallback'))
+            .toBe('Only expense transactions can be assigned to a budget');
+        expect(localizeErrorMessage('BUDGET_CURRENCY_MISMATCH', 'en', null, 'fallback'))
+            .toBe('This budget uses a different currency than the transaction');
+    });
+
+    /**
+     * The same codes must resolve to the authored French catalogue entries.
+     */
+    test('localizes budget assignment codes in French', () => {
+        expect(localizeErrorMessage('BUDGET_INACTIVE', 'fr', null, 'fallback'))
+            .toBe("Ce budget n'est plus actif");
+        expect(localizeErrorMessage('BUDGET_CATEGORY_MISMATCH', 'fr', null, 'fallback'))
+            .toBe("Ce budget n'appartient pas à la catégorie sélectionnée");
+        expect(localizeErrorMessage('BUDGET_TYPE_MISMATCH', 'fr', null, 'fallback'))
+            .toBe('Seules les dépenses peuvent être affectées à un budget');
+        expect(localizeErrorMessage('BUDGET_CURRENCY_MISMATCH', 'fr', null, 'fallback'))
+            .toBe('Ce budget utilise une devise différente de la transaction');
+    });
+
+    /**
      * Interpolation parameters must be applied to the translated template.
      */
     test('interpolates safe parameters', () => {

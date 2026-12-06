@@ -97,6 +97,39 @@ describe('Create Transaction Schema Test Suite - createTransactionSchema', () =>
     });
 
     /**
+     * A canonical-zero amount is not a positive monetary amount and must be
+     * rejected by the shared money schema, including when supplied as the
+     * string `"0"`.
+     */
+    test('fails when transaction amount is zero', () => {
+        for (const amount of ['0', '0.0', '0.0000']) {
+            const { error } = createTransactionSchema.validate({
+                ...transactionData,
+                amount,
+            });
+            expect(error).toBeDefined();
+            expect(error.message).toContain('amount');
+        }
+    });
+
+    /**
+     * Line-item unit prices follow the same positive-money rule as the parent
+     * transaction amount: a zero-priced item is rejected.
+     */
+    test('fails when a line-item unit price is zero', () => {
+        const { error } = createTransactionSchema.validate({
+            ...transactionData,
+            type: 'EXPENSE',
+            items: [
+                { name: 'Free item', quantity: '1', unitPrice: '0' },
+            ],
+        });
+
+        expect(error).toBeDefined();
+        expect(error.message).toContain('unitPrice');
+    });
+
+    /**
      * Validates that validation succeeds when any optional field
      * (description, date, receiptUrl, location) is omitted from the payload.
      */
@@ -109,6 +142,22 @@ describe('Create Transaction Schema Test Suite - createTransactionSchema', () =>
             expect(JSON.stringify(value)).not.toContain(JSON.stringify(field));
         })
     })
+
+    /**
+     * Income transactions never require a budget, so the mobile client sends
+     * `budgetId: null` when the optional selector is left empty. The create
+     * schema must accept that same null the update schema already allows.
+     */
+    test('allows a null budgetId for transactions without a budget', () => {
+        const { error, value } = createTransactionSchema.validate({
+            ...transactionData,
+            type: 'INCOME',
+            budgetId: null,
+        });
+
+        expect(error).toBeUndefined();
+        expect(value.budgetId).toBeNull();
+    });
 
     /**
      * Validates that the type field rejects invalid transaction types.
@@ -142,6 +191,27 @@ describe('Create Transaction Schema Test Suite - createTransactionSchema', () =>
             expect(error).toBeUndefined();
             expect(JSON.stringify(value)).toEqual(JSON.stringify({...transactionData, type: transType}));
         });
+    });
+
+    /**
+     * Currency is optional, normalised to uppercase, and must be a recognised
+     * ISO 4217 code so budgets and transactions persist a comparable value.
+     */
+    test('normalises a valid currency code and rejects an unrecognised code', () => {
+        const { error, value } = createTransactionSchema.validate({
+            ...transactionData,
+            currency: 'gbp'
+        });
+
+        expect(error).toBeUndefined();
+        expect(value.currency).toBe('GBP');
+
+        const invalid = createTransactionSchema.validate({
+            ...transactionData,
+            currency: 'ZZZ'
+        });
+        expect(invalid.error).toBeDefined();
+        expect(invalid.error.message).toContain('currency');
     });
 
     /**
@@ -254,6 +324,18 @@ describe('Update Transaction Schema Test Suite - updateTransactionSchema', () =>
         const { error } = updateTransactionSchema.validate({
             ...transactionData,
             amount: '-500.00'
+        });
+
+        expect(error).toBeDefined();
+        expect(error.message).toContain('amount');
+    });
+
+    /**
+     * A canonical-zero amount must also be rejected during partial updates.
+     */
+    test('update transaction fails when transaction amount is zero', () => {
+        const { error } = updateTransactionSchema.validate({
+            amount: '0',
         });
 
         expect(error).toBeDefined();

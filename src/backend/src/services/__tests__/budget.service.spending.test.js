@@ -1,11 +1,11 @@
 /**
  * Regression tests for budget spending aggregation.
  *
- * Transaction.category is a free-form string while Budget.category is a
- * relation, so spending must be matched by category name until the schema is
- * aligned. These tests assert that aggregation never filters on the
- * nonexistent `Transaction.categoryId` and never over-counts expenses when a
- * budget's category is unavailable.
+ * Spending is matched by the explicit `Transaction.budgetId`, expense
+ * direction, and the budget's own currency, so a category match alone never
+ * consumes a budget and different currencies are never summed. These tests
+ * pin the filters and timezone-aware period boundaries, and assert zero
+ * spending when a budget's currency is unavailable.
  */
 
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
@@ -48,10 +48,10 @@ describe('budget spending aggregation', () => {
     beforeEach(() => jest.clearAllMocks());
 
     /**
-     * Aggregation must filter expenses by category name and exclude
-     * `categoryId`, which does not exist on Transaction.
+     * Aggregation must filter expenses by explicit budget id and the budget's
+     * own currency.
      */
-    test('aggregates spending by categoryId and currency', async () => {
+    test('aggregates spending by budgetId and currency', async () => {
         aggregateSpending.mockResolvedValue({ _sum: { amount: '40' } });
         const currentDate = new Date('2026-05-10T12:00:00.000Z');
 
@@ -61,7 +61,7 @@ describe('budget spending aggregation', () => {
         const where = aggregateSpending.mock.calls[0][0].where;
         expect(where).toMatchObject({
             userId: USER_ID,
-            categoryId: 'c1',
+            budgetId: 'b1',
             currency: 'USD',
             transType: 'EXPENSE',
         });
@@ -71,15 +71,43 @@ describe('budget spending aggregation', () => {
     });
 
     /**
-     * A budget whose category or currency is unavailable must report zero
+     * Spending is matched by explicit budget id, direction, and currency only.
+     * A transaction whose category matches without a budget id must not be
+     * counted.
+     */
+    test('filters by budgetId and never by categoryId', async () => {
+        aggregateSpending.mockResolvedValue({ _sum: { amount: '40' } });
+        const currentDate = new Date('2026-05-10T12:00:00.000Z');
+
+        const result = await budgetService.getBudgetWithSpending(
+            [makeBudget()],
+            currentDate,
+            USER_ID,
+            'UTC',
+        );
+
+        const where = aggregateSpending.mock.calls[0][0].where;
+        expect(aggregateSpending).toHaveBeenCalledTimes(1);
+        expect(where).not.toHaveProperty('categoryId');
+        expect(where).toMatchObject({
+            userId: USER_ID,
+            budgetId: 'b1',
+            currency: 'USD',
+            transType: 'EXPENSE',
+        });
+        expect(result[0].spent).toBe('40');
+    });
+
+    /**
+     * A budget whose currency is unavailable must report zero
      * spending instead of aggregating unrelated records.
      */
-    test('returns zero spending when categoryId or currency is unavailable', async () => {
+    test('returns zero spending when currency is unavailable', async () => {
         aggregateSpending.mockResolvedValue({ _sum: { amount: 999 } });
         const currentDate = new Date('2026-05-10T12:00:00.000Z');
 
         const result = await budgetService.getBudgetWithSpending(
-            [makeBudget({ category: null, currency: null, categoryId: null })],
+            [makeBudget({ category: null, currency: null })],
             currentDate,
             USER_ID,
         );
@@ -108,6 +136,29 @@ describe('budget spending aggregation', () => {
         expect(where.transactionDate).toEqual({
             gte: new Date('2026-05-01T04:00:00.000Z'),
             lt: new Date('2026-06-01T04:00:00.000Z'),
+        });
+    });
+
+    /**
+     * The schema's `startDate` defaults to the budget's creation instant, so
+     * it must not narrow a recurring period and hide qualifying transactions
+     * that predate the budget row.
+     */
+    test('does not narrow the period to the budget creation date', async () => {
+        aggregateSpending.mockResolvedValue({ _sum: { amount: '75' } });
+        const currentDate = new Date('2026-05-10T12:00:00.000Z');
+
+        await budgetService.getBudgetWithSpending(
+            [makeBudget({ startDate: new Date('2026-05-08T09:00:00.000Z') })],
+            currentDate,
+            USER_ID,
+            'UTC',
+        );
+
+        const where = aggregateSpending.mock.calls[0][0].where;
+        expect(where.transactionDate).toEqual({
+            gte: new Date('2026-05-01T00:00:00.000Z'),
+            lt: new Date('2026-06-01T00:00:00.000Z'),
         });
     });
 
@@ -166,5 +217,26 @@ describe('budget spending aggregation', () => {
         expect(result[0].remaining).toBe('99.7');
         expect(budget.amount).toBe('100.0000');
         expect(budget.currency).toBe('USD');
+    });
+
+    /**
+     * Spending above the limit must still be represented exactly, with a
+     * negative remaining balance, rounded utilisation, and an over-budget flag.
+     */
+    test('represents overspending without capping the total', async () => {
+        aggregateSpending.mockResolvedValue({ _sum: { amount: '120' } });
+        const currentDate = new Date('2026-05-10T12:00:00.000Z');
+
+        const result = await budgetService.getBudgetWithSpending(
+            [makeBudget({ amount: '100' })],
+            currentDate,
+            USER_ID,
+            'UTC',
+        );
+
+        expect(result[0].spent).toBe('120');
+        expect(result[0].remaining).toBe('-20');
+        expect(result[0].percentage).toBe(120);
+        expect(result[0].isOverBudget).toBe(true);
     });
 });

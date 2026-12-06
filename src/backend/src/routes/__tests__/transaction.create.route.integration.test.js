@@ -214,6 +214,27 @@ describeDb('transaction create route (HTTP, real PostgreSQL)', () => {
         expect(readBack.body.data.transaction.amount).toBe('50');
     });
 
+    /**
+     * The optional budget selector sends `budgetId: null` when left empty.
+     * The API must accept and persist that null rather than rejecting the
+     * request, while preserving the supplied transaction currency.
+     */
+    test('accepts an income transaction with a null budgetId', async () => {
+        const record = await createThroughApi({
+            amount: '3200',
+            title: 'Monthly salary',
+            type: 'INCOME',
+            category: 'Salary',
+            currency: 'GBP',
+            budgetId: null,
+            date: new Date().toISOString(),
+        });
+
+        expect(record.transType).toBe('INCOME');
+        expect(record.budgetId).toBeNull();
+        expect(record.currency).toBe('GBP');
+    });
+
     test('create preserves large fractional amounts without floating-point loss', async () => {
         const record = await createThroughApi({
             amount: '999999999999999.9999',

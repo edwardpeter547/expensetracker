@@ -51,6 +51,10 @@ const frenchGenerated = loadGeneratedLocale('fr');
 const referencedKeys = [
     'RESPONSE_LOGOUT_SUCCESSFUL',
     'VERIFICATION_COMPLETE_EMAIL_SUBJECT',
+    'BUDGET_INACTIVE',
+    'BUDGET_CATEGORY_MISMATCH',
+    'BUDGET_TYPE_MISMATCH',
+    'BUDGET_CURRENCY_MISMATCH',
 ];
 
 describe('translation catalogue completeness', () => {

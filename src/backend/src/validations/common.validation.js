@@ -76,7 +76,11 @@ export const decimalAmount = () => Joi.alternatives()
     )
     .custom((value, helpers) => {
         try {
-            return toCanonicalDecimal(value);
+            const canonical = toCanonicalDecimal(value);
+            if (canonical === '0') {
+                return helpers.error('any.invalid');
+            }
+            return canonical;
         } catch {
             return helpers.error('any.invalid');
         }

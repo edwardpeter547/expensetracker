@@ -505,7 +505,10 @@ paths:
       description: |
         Creates a user-scoped transaction and returns the complete created
         record, including `amount` (a canonical decimal string) and
-        `transactionDate` (an ISO 8601 date-time).
+        `transactionDate` (an ISO 8601 date-time). An explicit `budgetId`
+        allocates the expense to one individual budget; an omitted or null
+        `budgetId` leaves the expense unallocated while it still contributes
+        to category and overall expenditure.
       requestBody:
         required: true
         content:
@@ -519,11 +522,18 @@ paths:
                 type: { type: string, enum: [INCOME, EXPENSE] }
                 category: { type: string }
                 categoryId: { type: string }
+                currency: { type: string, minLength: 3, maxLength: 3 }
                 description: { type: string, maxLength: 500 }
                 date: { type: string, format: date-time }
                 receiptUrl: { type: string, format: uri }
                 location: { type: string }
-                budgetId: { type: string }
+                budgetId:
+                  type: [string, "null"]
+                  description: |
+                    Optional explicit individual budget assignment. The budget
+                    must belong to the selected category, match the transaction
+                    currency, be active, and only apply to an expense. Omit or
+                    send null for an unallocated transaction.
                 merchant:
                   type: object
                   properties:
@@ -596,6 +606,11 @@ paths:
       operationId: updateTransaction
       tags: [Transactions]
       summary: Update an owned transaction
+      description: |
+        Updates an owned transaction atomically. `budgetId` may be omitted to
+        preserve the existing association, sent as null to clear it, or set to
+        a new id to reassign it. A retained or new assignment must remain
+        compatible with the final category, transaction type, and currency.
       parameters:
         - $ref: "#/components/parameters/Id"
       requestBody:
@@ -611,11 +626,18 @@ paths:
                 type: { type: string, enum: [INCOME, EXPENSE] }
                 category: { type: string }
                 categoryId: { type: string }
+                currency: { type: string, minLength: 3, maxLength: 3 }
                 description: { type: string, maxLength: 500 }
                 date: { type: string, format: date-time }
                 receiptUrl: { type: string, format: uri }
                 location: { type: string }
-                budgetId: { type: string }
+                budgetId:
+                  type: [string, "null"]
+                  description: |
+                    Omit to preserve the existing association, send null to
+                    clear it, or send a budget id to reassign. The final
+                    assignment must be compatible with the final category,
+                    type, and currency.
                 merchant:
                   type: object
                   properties:
@@ -840,6 +862,9 @@ paths:
       operationId: listBudgets
       tags: [Budgets]
       summary: List the authenticated user's budgets with spending
+      description: |
+        Returns active budgets with spending derived only from transactions
+        whose `budgetId` explicitly references each budget.
       responses:
         "200":
           description: Budget list with computed spending
@@ -871,8 +896,20 @@ paths:
                 categoryId: { type: string }
                 currency: { type: string, minLength: 3, maxLength: 3 }
                 period: { type: string, enum: [WEEKLY, MONTHLY, YEARLY], default: MONTHLY }
-                startDate: { type: string, format: date-time }
-                endDate: { type: string, format: date-time }
+                startDate:
+                  type: string
+                  format: date-time
+                  description: |
+                    Stored budget start timestamp. Individual budget spending
+                    uses calendar period boundaries, so this value does not
+                    narrow a recurring period. Custom start-date filtering is
+                    not yet defined.
+                endDate:
+                  type: string
+                  format: date-time
+                  description: |
+                    Optional end date. Spending includes transactions through
+                    the final day; null means no custom end date.
                 alertThreshold: { type: integer, minimum: 1, maximum: 100, default: 80 }
       responses:
         "201":
@@ -946,8 +983,20 @@ paths:
                 amount: { type: string, pattern: '^\\d+(\\.\\d{1,4})?$' }
                 currency: { type: string, minLength: 3, maxLength: 3 }
                 period: { type: string, enum: [WEEKLY, MONTHLY, YEARLY] }
-                startDate: { type: string, format: date-time }
-                endDate: { type: string, format: date-time }
+                startDate:
+                  type: string
+                  format: date-time
+                  description: |
+                    Stored budget start timestamp. Individual budget spending
+                    uses calendar period boundaries, so this value does not
+                    narrow a recurring period. Custom start-date filtering is
+                    not yet defined.
+                endDate:
+                  type: string
+                  format: date-time
+                  description: |
+                    Optional end date. Spending includes transactions through
+                    the final day; null means no custom end date.
                 alertThreshold: { type: integer, minimum: 1, maximum: 100 }
                 isActive: { type: boolean }
       responses:
@@ -1627,15 +1676,23 @@ components:
         amount: { type: string }
         currency: { type: [string, "null"] }
         period: { type: string, enum: [WEEKLY, MONTHLY, YEARLY] }
-        startDate: { type: string, format: date-time }
-        endDate: { type: [string, "null"], format: date-time }
+        startDate:
+          type: string
+          format: date-time
+          description: Stored budget start timestamp; does not narrow recurring calendar periods.
+        endDate:
+          type: [string, "null"]
+          format: date-time
+          description: Optional inclusive end date; null means no custom end date.
         alertThreshold: { type: integer }
         isActive: { type: boolean }
         userId: { type: integer }
         categoryId: { type: string }
         category:
           $ref: "#/components/schemas/Category"
-        spent: { type: number }
+        spent:
+          type: number
+          description: Spending from transactions whose `budgetId` explicitly references this budget.
         remaining: { type: number }
         percentage: { type: integer }
         isOverBudget: { type: boolean }
