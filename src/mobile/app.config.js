@@ -2,6 +2,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const API_PORT = process.env.EXPO_PUBLIC_API_PORT || '7001';
 const APP_ENV = process.env.EXPO_PUBLIC_APP_ENV || 'development';
 const AUDITWALLET_PLANS_URL = process.env.EXPO_PUBLIC_AUDITWALLET_PLANS_URL || '';
+const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE;
 
 const normalizedApiUrl = (() => {
     if (!API_URL) return undefined;
@@ -75,6 +76,7 @@ export default {
       apiUrl: normalizedApiUrl,
       apiPort: Number.parseInt(API_PORT, 10) || 7001,
       environment: APP_ENV,
+      demoMode: DEMO_MODE,
       auditWalletPlansUrl: AUDITWALLET_PLANS_URL.trim() || undefined
     },
     "owner": "edwardpeter547"

@@ -33,6 +33,10 @@ import {
 /** True when the app is running against in-memory demo data. */
 export const isDemoMode = DEMO_MODE;
 
+if (__DEV__) {
+    console.info(`[data-source] ${isDemoMode ? 'Demo' : 'API'} mode`);
+}
+
 /** Resolved dashboard data source. */
 export const dashboardDataSource = isDemoMode
     ? demoDashboardDataSource

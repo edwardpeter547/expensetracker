@@ -35,6 +35,7 @@ export const mapBudgetToPlanningBudget = (budget: Budget): PlanningBudget => {
     const category = budget.category ?? null;
     return {
         id: budget.id,
+        categoryId: budget.categoryId,
         name: category?.name ?? 'Budget',
         spent: Number(budget.spent ?? 0) || 0,
         limit: Number(budget.amount ?? 0) || 0,
@@ -45,20 +46,21 @@ export const mapBudgetToPlanningBudget = (budget: Budget): PlanningBudget => {
 };
 
 /**
- * Bucket current-month expense spending for one category into weekly totals.
+ * Bucket current-month spending for one explicitly assigned budget into
+ * weekly totals.
  *
  * Transactions outside the current month are ignored, and the last bucket
  * absorbs any day beyond the evenly divided weeks.
  *
  * @param {TransactionRecord[]} transactions All available transactions.
- * @param {string} categoryId The category to sum.
+ * @param {string} budgetId The budget whose assigned transactions to sum.
  * @param {Date} [now=new Date()] The reference instant.
  * @param {number} [weekCount=4] The number of week buckets.
  * @returns {number[]} Whole-number spending per week bucket.
  */
 export const weeklyBudgetSpending = (
     transactions: TransactionRecord[],
-    categoryId: string,
+    budgetId: string,
     now: Date = new Date(),
     weekCount = 4,
 ): number[] => {
@@ -67,7 +69,7 @@ export const weeklyBudgetSpending = (
     const month = now.getMonth();
 
     for (const transaction of transactions) {
-        if (transaction.transType !== 'EXPENSE' || transaction.categoryId !== categoryId) {
+        if (transaction.transType !== 'EXPENSE' || transaction.budgetId !== budgetId) {
             continue;
         }
         const date = new Date(transaction.transactionDate);
@@ -83,13 +85,13 @@ export const weeklyBudgetSpending = (
 };
 
 /**
- * Build the recent-transaction rows for one budget category.
+ * Build the recent-transaction rows for one individual budget.
  *
- * Rows are expense transactions that carry the matching category id, sorted
- * newest first.
+ * Rows are expense transactions that explicitly carry the matching budget id,
+ * sorted newest first.
  *
  * @param {TransactionRecord[]} transactions All available transactions.
- * @param {string} categoryId The category to filter.
+ * @param {string} budgetId The budget to filter.
  * @param {string} language The display locale.
  * @param {Date} [now=new Date()] The reference instant.
  * @param {number} [limit=3] The maximum number of rows.
@@ -97,14 +99,14 @@ export const weeklyBudgetSpending = (
  */
 export const recentBudgetTransactions = (
     transactions: TransactionRecord[],
-    categoryId: string,
+    budgetId: string,
     language: string,
     now: Date = new Date(),
     limit = 3,
 ): PlanningTransactionItem[] => {
     void now;
     return transactions
-        .filter((transaction) => transaction.transType === 'EXPENSE' && transaction.categoryId === categoryId)
+        .filter((transaction) => transaction.transType === 'EXPENSE' && transaction.budgetId === budgetId)
         .sort(
             (left, right) =>
                 new Date(right.transactionDate).getTime() - new Date(left.transactionDate).getTime(),

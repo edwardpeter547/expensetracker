@@ -32,6 +32,7 @@ const input: CreateTransactionInput = {
     type: 'EXPENSE',
     category: 'Food',
     categoryId: 'sys.food',
+    currency: 'GBP',
     description: 'Lunch',
     date: '2026-10-27T12:00:00.000Z',
     budgetId: 'budget-1',
@@ -73,6 +74,29 @@ describe('createTransaction', () => {
 
         await expect(createTransaction(input)).resolves.toEqual(record);
         expect(mockPost).toHaveBeenCalledWith('/transactions', input);
+    });
+
+    /**
+     * An optional budget selection must not reach the create endpoint as
+     * `null`; the adapter omits the field so the backend's create schema
+     * accepts a transaction without an explicit budget.
+     */
+    it('omits a null budget id from the create payload', async () => {
+        mockPost.mockResolvedValue({
+            data: {
+                success: true,
+                message: 'ok',
+                data: { record },
+                errors: null,
+            },
+        });
+
+        await createTransaction({ ...input, budgetId: null });
+
+        expect(mockPost).toHaveBeenCalledTimes(1);
+        const payload = mockPost.mock.calls[0][1];
+        expect(payload).not.toHaveProperty('budgetId');
+        expect(payload).toMatchObject({ title: 'Weekly groceries', amount: '1234.5600' });
     });
 
     it('preserves the amount as a canonical decimal string', async () => {
@@ -140,6 +164,7 @@ describe('updateTransaction', () => {
                 transType: 'EXPENSE',
                 category: 'Food',
                 categoryId: 'sys.food',
+                currency: 'GBP',
                 description: 'Dinner',
                 transactionDate: '2026-10-27T20:15:00.000Z',
                 budgetId: 'budget-1',
@@ -156,6 +181,7 @@ describe('updateTransaction', () => {
             type: 'EXPENSE',
             category: 'Food',
             categoryId: 'sys.food',
+            currency: 'GBP',
             description: 'Dinner',
             date: '2026-10-27T20:15:00.000Z',
             budgetId: 'budget-1',
@@ -199,6 +225,49 @@ describe('updateTransaction', () => {
         });
 
         await expect(updateTransaction('tx-1', { amount: '5' })).resolves.toBeNull();
+    });
+
+    /**
+     * Clearing an existing budget assignment is a supported update: `null`
+     * must be forwarded because the update endpoint accepts nullable
+     * optional fields.
+     */
+    it('forwards a null budget id when clearing a budget assignment', async () => {
+        mockPut.mockResolvedValue({
+            data: {
+                success: true,
+                message: 'Transaction Updated',
+                data: { transaction: { ...record, budgetId: null } },
+                errors: null,
+            },
+        });
+
+        await updateTransaction('tx-1', { budgetId: null });
+
+        expect(mockPut).toHaveBeenCalledWith('/transactions/tx-1', { budgetId: null });
+    });
+
+    /**
+     * Absent optional fields must remain absent in the actual HTTP body so
+     * the backend's retained-association handling is not defeated by
+     * accidentally sending `undefined` as a JSON key.
+     */
+    it('omits absent budgetId and currency keys from the update payload', async () => {
+        mockPut.mockResolvedValue({
+            data: {
+                success: true,
+                message: 'Transaction Updated',
+                data: { transaction: record },
+                errors: null,
+            },
+        });
+
+        await updateTransaction('tx-1', { amount: '5', description: 'Updated' });
+
+        const payload = mockPut.mock.calls[0][1];
+        expect(payload).toEqual({ amount: '5', description: 'Updated' });
+        expect(payload).not.toHaveProperty('budgetId');
+        expect(payload).not.toHaveProperty('currency');
     });
 });
 

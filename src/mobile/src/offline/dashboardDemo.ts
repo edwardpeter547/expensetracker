@@ -6,17 +6,24 @@
  * renders this data for a signed-in user.
  */
 
+import { resolveDemoMode } from '@/api/config.resolver';
+import Constants from 'expo-constants';
 import type { DashboardData } from '@/types/dashboard';
 import type { MembershipSummary } from '@/types/membership';
 
 /**
- * TEMPORARY preview switch.
+ * Environment-driven Demo/API data-source switch.
  *
- * When true, the dashboard renders the supplied demonstration data instead of
- * calling the backend. This is for visual checking only and must be set back
- * to false before the work is considered production-ready.
+ * `EXPO_PUBLIC_DEMO_MODE` is bridged through `app.config.js` into Expo
+ * `extra.demoMode` and parsed here with an explicit boolean parser. Missing
+ * or invalid values resolve to API mode so production builds fail closed.
  */
-export const DEMO_MODE = true;
+const readDemoMode = (): boolean => {
+    const extra = (Constants.expoConfig?.extra ?? {}) as { demoMode?: unknown };
+    return resolveDemoMode(extra.demoMode);
+};
+
+export const DEMO_MODE = readDemoMode();
 
 /** Demo dashboard view model from the approved V1.5 handoff. */
 export const DEMO_DASHBOARD: DashboardData = {

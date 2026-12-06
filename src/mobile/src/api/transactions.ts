@@ -10,6 +10,7 @@
 import { apiClient } from '@/api/client';
 import type {
     Budget,
+    BudgetPeriod,
     Category,
     CreateTransactionInput,
     TransactionRecord,
@@ -36,6 +37,14 @@ interface BudgetListEnvelope {
     success: boolean;
     message: string;
     data: Budget[];
+    errors: unknown;
+}
+
+/** Envelope returned by the budget create endpoint. */
+interface CreateBudgetEnvelope {
+    success: boolean;
+    message: string;
+    data: Budget;
     errors: unknown;
 }
 
@@ -79,7 +88,9 @@ export const fetchTransactions = async (): Promise<TransactionRecord[]> => {
  * The backend's create response is a complete public transaction record
  * (including `amount` and `transactionDate`), so callers may consume it
  * directly. List and dashboard refreshes are still performed on focus to keep
- * server-derived totals consistent.
+ * server-derived totals consistent. An absent budget selection is omitted
+ * from the payload rather than sent as `null`, which the create endpoint
+ * rejects.
  *
  * @param {CreateTransactionInput} input The transaction fields to persist.
  * @returns {Promise<TransactionRecord|null>} The created record, when present.
@@ -87,7 +98,11 @@ export const fetchTransactions = async (): Promise<TransactionRecord[]> => {
 export const createTransaction = async (
     input: CreateTransactionInput,
 ): Promise<TransactionRecord | null> => {
-    const response = await apiClient.post<CreateTransactionEnvelope>('/transactions', input);
+    const payload = { ...input };
+    if (payload.budgetId === null || payload.budgetId === undefined) {
+        delete payload.budgetId;
+    }
+    const response = await apiClient.post<CreateTransactionEnvelope>('/transactions', payload);
     return response.data?.data?.record ?? null;
 };
 
@@ -110,6 +125,7 @@ const toUpdatePayload = (patch: Partial<TransactionRecord>): Record<string, unkn
     if (patch.transType !== undefined) payload.type = patch.transType;
     if (patch.category !== undefined) payload.category = patch.category;
     if (patch.categoryId !== undefined) payload.categoryId = patch.categoryId;
+    if (patch.currency !== undefined) payload.currency = patch.currency;
     if (patch.description !== undefined) payload.description = patch.description;
     if (patch.receiptUrl !== undefined) payload.receiptUrl = patch.receiptUrl;
     if (patch.location !== undefined) payload.location = patch.location;
@@ -217,4 +233,31 @@ export const deleteCategory = async (id: string): Promise<void> => {
 export const fetchBudgets = async (): Promise<Budget[]> => {
     const response = await apiClient.get<BudgetListEnvelope>('/budgets');
     return Array.isArray(response.data?.data) ? response.data.data : [];
+};
+
+/** Request body for `POST /api/v1/budgets`. */
+export interface CreateBudgetInput {
+    amount: string;
+    categoryId: string;
+    currency?: string;
+    period?: BudgetPeriod;
+    startDate?: string;
+    endDate?: string;
+    alertThreshold?: number;
+}
+
+/**
+ * Create a budget for the authenticated user.
+ *
+ * The backend derives ownership from the authenticated identity, so the
+ * payload carries only category/amount/period/currency data and never a user
+ * id. The amount is forwarded as a canonical decimal string so precision
+ * survives the round trip.
+ *
+ * @param {CreateBudgetInput} input The budget fields to persist.
+ * @returns {Promise<Budget>} The persisted budget, including its category.
+ */
+export const createBudget = async (input: CreateBudgetInput): Promise<Budget> => {
+    const response = await apiClient.post<CreateBudgetEnvelope>('/budgets', input);
+    return response.data.data;
 };

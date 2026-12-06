@@ -35,6 +35,7 @@ import type {
 } from '@/types/team';
 import type {
     Budget,
+    BudgetPeriod,
     Category,
     CreateTransactionInput,
     TransactionRecord,
@@ -92,14 +93,32 @@ export interface BudgetDataSource {
     list(): Promise<Budget[]>;
 }
 
+/** Request body for creating a budget through the Planning data source. */
+export interface CreatePlanningBudgetInput {
+    /** The backend category id the budget applies to. */
+    categoryId: string;
+    /** Canonical decimal amount, e.g. `"500.50"`. */
+    amount: string;
+    /** ISO 4217 currency code. */
+    currency: string;
+    /** Budget period; the backend defaults to `MONTHLY`. */
+    period: BudgetPeriod;
+    /** Optional start date (ISO 8601). */
+    startDate?: string;
+    /** Optional end date (ISO 8601). */
+    endDate?: string;
+    /** Optional percentage threshold for alerts, between 1 and 100. */
+    alertThreshold?: number;
+}
+
 /** Owns Planning budget view models. */
 export interface PlanningBudgetDataSource {
     /** @returns Budgets mapped into the Planning card view model. */
     list(): Promise<PlanningBudget[]>;
     /** @param id The budget id to load. */
     get(id: string): Promise<PlanningBudget | null>;
-    /** @param name The category name. @param limit The monthly limit. */
-    create(name: string, limit: number): Promise<PlanningBudget>;
+    /** @param input The budget fields to persist. */
+    create(input: CreatePlanningBudgetInput): Promise<PlanningBudget>;
 }
 
 /** Owns the membership presentation. */

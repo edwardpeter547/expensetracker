@@ -123,6 +123,8 @@ export interface CreateTransactionInput {
     type: TransactionType;
     category: string;
     categoryId?: string;
+    /** ISO 4217 currency code, matching the category budget's currency. */
+    currency?: string;
     description?: string;
     date?: string;
     receiptUrl?: string;

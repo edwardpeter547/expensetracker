@@ -71,11 +71,14 @@ export const useDashboard = (
         void fetchData();
     }, [fetchData]);
 
+    const refresh = useCallback(() => fetchData(false), [fetchData]);
+    const refreshSilently = useCallback(() => fetchData(true), [fetchData]);
+
     return {
         data,
         loading,
         error,
-        refresh: () => fetchData(false),
-        refreshSilently: () => fetchData(true),
+        refresh,
+        refreshSilently,
     };
 };

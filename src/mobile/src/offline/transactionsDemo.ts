@@ -9,7 +9,6 @@
  */
 
 import type {
-    Budget,
     Category,
     TransactionRecord,
     TransactionType,
@@ -59,6 +58,7 @@ export const DEMO_TRANSACTIONS: TransactionRecord[] = [
         description: 'Coffee Shop',
         receiptUrl: null,
         location: null,
+        budgetId: 'demo-budget-food',
         transactionDate: isoDaysAgo(0, 8, 25),
         merchant: {
             name: 'Brew & Bean',
@@ -92,6 +92,7 @@ export const DEMO_TRANSACTIONS: TransactionRecord[] = [
         description: 'Uber',
         receiptUrl: null,
         location: null,
+        budgetId: 'demo-budget-transport',
         transactionDate: isoDaysAgo(0, 7, 40),
     },
     {
@@ -120,6 +121,7 @@ export const DEMO_TRANSACTIONS: TransactionRecord[] = [
         description: 'Groceries',
         receiptUrl: null,
         location: null,
+        budgetId: 'demo-budget-shopping',
         transactionDate: isoDaysAgo(1, 16, 10),
         merchant: {
             name: 'FreshMart',
@@ -161,44 +163,6 @@ export const DEMO_TRANSACTIONS: TransactionRecord[] = [
         receiptUrl: null,
         location: null,
         transactionDate: isoDaysAgo(4, 14, 30),
-    },
-];
-
-/** Demonstration budgets used by the optional budget selector. */
-export const DEMO_BUDGETS: Budget[] = [
-    {
-        id: 'demo-budget-food',
-        amount: '300',
-        currency: 'USD',
-        period: 'MONTHLY',
-        startDate: new Date().toISOString(),
-        endDate: null,
-        alertThreshold: 80,
-        isActive: true,
-        userId: 1,
-        categoryId: 'sys.food',
-        category: DEMO_CATEGORIES.find((category) => category.id === 'sys.food') ?? null,
-        spent: '54.9',
-        remaining: '245.1',
-        percentage: 18,
-        isOverBudget: false,
-    },
-    {
-        id: 'demo-budget-transport',
-        amount: '150',
-        currency: 'USD',
-        period: 'MONTHLY',
-        startDate: new Date().toISOString(),
-        endDate: null,
-        alertThreshold: 80,
-        isActive: true,
-        userId: 1,
-        categoryId: 'sys.transport',
-        category: DEMO_CATEGORIES.find((category) => category.id === 'sys.transport') ?? null,
-        spent: '12.4',
-        remaining: '137.6',
-        percentage: 8,
-        isOverBudget: false,
     },
 ];
 
