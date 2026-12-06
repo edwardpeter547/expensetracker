@@ -148,10 +148,10 @@ The Prisma schema is split across `src/backend/src/prisma/schema.prisma` (genera
 Core models:
 
 - `User` — credentials, profile fields, verification flags, preferences (`currency`, `timezone`, `language`, `theme`), and `tokenVersion` for access-token invalidation.
-- `Transaction` — `title`, `amount` (`Decimal`, `NUMERIC(19,4)`), `transType` (`INCOME`/`EXPENSE`), `category` (string), `description`, `receiptUrl`, `location`, `transactionDate`, `userId`, optional merchant columns (`merchantName`, `merchantAddress`, `merchantPurchaseTime`, `merchantPaymentMethod`, `merchantReference`), and an optional `budgetId` link to `Budget`.
+- `Transaction` — `title`, `amount` (`Decimal`, `NUMERIC(19,4)`), `transType` (`INCOME`/`EXPENSE`), `category` (string), `description`, `receiptUrl`, `location`, `transactionDate`, `userId`, optional merchant columns (`merchantName`, `merchantAddress`, `merchantPurchaseTime`, `merchantPaymentMethod`, `merchantReference`), and an optional, nullable `budgetId` link to `Budget`. Only this explicit link allocates spending to an individual budget.
 - `TransactionItem` — manually maintained line items (`name`, `quantity`, `unitPrice` (`Decimal`, `NUMERIC(19,4)`), optional `category`) owned by a `Transaction` and cascade-deleted with it.
 - `Category` — `name`, `icon`, `isSystem`, optional `userId`.
-- `Budget` — `amount` (`Decimal`, `NUMERIC(19,4)`), `period`, `startDate`/`endDate`, `alertThreshold`, `isActive`, `userId`, `categoryId`.
+- `Budget` — `amount` (`Decimal`, `NUMERIC(19,4)`), `period`, `startDate`/`endDate`, `alertThreshold`, `isActive`, `userId`, `categoryId`. The `categoryId` scopes which budgets are selectable for a transaction category; it never performs automatic category-based allocation. Spending uses the calendar period boundaries for `period`; the creation-timestamp `startDate` does not narrow a recurring period, and explicit custom `startDate` filtering is deferred until the lifecycle rules are defined. `endDate` remains inclusive of its final day.
 - `RefreshToken` (including `createdByIp`, `userAgent`, `lastUsedAt`), `VerificationToken` (keyed-HMAC, single-use, attempt-limited six-digit codes), `PasswordResetToken` (keyed-HMAC, single-use, attempt-limited six-digit codes), `LoginAttempt`, `PasswordHistory` — auth/audit support.
 - `AuthAuditEvent` — persistent, secret-safe authentication audit trail (see `docs/authentication-audit-logging.md`).
 - `Notification` — defined but not yet used.
@@ -222,6 +222,11 @@ app-level guide.
   account-deletion, and password-recovery surfaces are wired to real backend
   endpoints. Teams, membership/billing, AI chat, receipt OCR, recurring
   scheduling, and premium entitlements are frontend-only or demo-backed.
+- Demo and API budget spending share the same explicit `budgetId`-based
+  calculation. The Demo transaction data source does not yet enforce every
+  backend assignment constraint (ownership, active budget, category/type/currency
+  compatibility) and keeps its existing USD-only demo currency handling; those
+  are carried forward for later alignment.
 
 See `docs/engineering/mobile-data-layer.md` for the contracts/offline wiring.
 

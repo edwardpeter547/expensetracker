@@ -218,7 +218,7 @@ A concise one-line docstring is acceptable only for trivial functions with no pa
 - Define currency precision and rounding explicitly; round once at a documented boundary, not repeatedly during sums.
 - Use UTC storage for timestamps and derive financial periods from the user's timezone; never mix timezone semantics silently.
 - Preserve the income/expense distinction (`transType`) rather than relying on sign alone.
-- Keep budget aggregation consistent with the transaction category model; resolve the `Transaction.category` string vs `Budget.categoryId` mismatch before relying on budget totals.
+- Keep budget aggregation explicit: only transactions with a matching `budgetId` consume an individual budget. Categories classify expenditure; they never imply automatic budget allocation.
 - Model transfers as two equal, opposite legs that are excluded from net income/expense.
 - Make financial writes idempotent and include duplicate detection to avoid double-counting.
 

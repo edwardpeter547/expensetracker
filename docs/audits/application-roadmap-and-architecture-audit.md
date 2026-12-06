@@ -259,14 +259,14 @@ The current structure **can** absorb the missing screens without rework: navigat
 - `Transaction.categoryId` references `Category` (`ON DELETE RESTRICT`); historical rows are backfilled only when exactly one system/user category matches the old name; ambiguous rows stay `NULL`.
 - Budget deletion is soft (`isActive=false`); category deletion is blocked while in use; system categories are seeded with stable ids.
 - Money is parsed and summed with Prisma `Decimal` (`money.js`), not binary floating point.
-- Budget spending aggregates `EXPENSE` transactions by `categoryId` **and** `currency`, avoiding cross-currency sums.
+- Budget spending aggregates `EXPENSE` transactions by explicit `budgetId` **and** `currency`, avoiding cross-currency sums and never consuming a budget from a category match alone.
 
 ### Findings
 
 | Severity | Finding | Evidence |
 | --- | --- | --- |
 | Medium | Period boundaries use server-local date math rather than the user's `timezone` preference, which can mis-bucket transactions around month/week boundaries | `budget.service.js:37-55`; `user.controller.js:45-46` |
-| Medium | Historical rows with `NULL` `currency` or `NULL` `categoryId` contribute zero to budget spending until reconciled; no tooling surfaces these rows | `budget.service.js:61-76`; migration comment |
+| Medium | Historical rows whose budget or transaction `currency` is `NULL` contribute zero to individual budget spending until reconciled; no tooling surfaces these rows. A `NULL` `categoryId` no longer affects individual budget spending, which is matched by explicit `budgetId`. | `budget.service.js:61-76`; migration comment |
 | Medium | No idempotency mechanism or duplicate detection exists for transaction creation, which the Phase 1 roadmap lists as a technical prerequisite | `transaction.controller.js:68-108` |
 | Low | `NUMERIC(19,4)` fixes precision at four decimal places; JPY and other zero-decimal currencies are not specially treated, and conversion (if added) has no rate/timestamp model yet | schema + `product-requirements.md` |
 | Low | `SubscriptionType` enum (`FREE/PREMIUM/PRO/ENTERPRISE`) is unused and contradicts the Free/Plus/Pro + Family strategy | `user.prisma`; `subscription-strategy.md` |
