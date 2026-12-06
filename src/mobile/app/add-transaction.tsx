@@ -8,9 +8,6 @@
  */
 
 import { normalizeApiError } from '@/api/errors';
-import {
-    categoryIconName,
-} from '@/components/transactions/categoryPresentation';
 import DatePickerModal from '@/components/transactions/DatePickerModal';
 import OptionSelectorModal from '@/components/transactions/OptionSelectorModal';
 import { useTranslation } from 'react-i18next';
@@ -28,10 +25,7 @@ import { isDemoMode, transactionDataSource } from '@/contracts';
 import { PREVIEW_SCAN_RESULT } from '@/constants/receiptPreviewFixtures';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useTransactionFormOptions } from '@/hooks/useTransactionFormOptions';
-import { systemCategoryLabel } from '@/localization/systemCategories';
 import type {
-    Budget,
-    Category,
     MerchantDetails,
     PurchasedItem,
     TransactionRecord,
@@ -48,6 +42,12 @@ import {
     filterCategoriesForType,
     validateTransactionForm,
 } from '@/utils/transactions';
+import {
+    filterBudgetsForCategory,
+    toBudgetOptions,
+    toCategoryOptions,
+} from '@/utils/transactionFormOptions';
+import { buildEditTransactionPatch } from '@/utils/transactionEdit';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -75,54 +75,6 @@ const isoToLocalDate = (value: Date): string => {
 };
 
 /**
- * Resolve a localized category label.
- *
- * @param {Category} category The category record.
- * @param {string} language The display language.
- * @returns {string} The localized label.
- */
-const categoryLabel = (category: Category, language: string): string => {
-    const label = systemCategoryLabel(category.id, language);
-    return label === category.id ? category.name : label;
-};
-
-/**
- * Map categories to selector options for the approved form.
- *
- * @param {Category[]} categories The available categories.
- * @param {string} language The display language.
- * @param {TransactionKind} kind The selected transaction direction.
- * @returns {SelectOption[]} The selector options.
- */
-const toCategoryOptions = (
-    categories: Category[],
-    language: string,
-    kind: TransactionKind,
-): SelectOption[] =>
-    categories.map((category) => ({
-        id: category.id,
-        label: categoryLabel(category, language),
-        iconName: categoryIconName(category, kind),
-    }));
-
-/**
- * Map budgets to selector options for the approved form.
- *
- * @param {Budget[]} budgets The available budgets.
- * @param {string} language The display language.
- * @returns {SelectOption[]} The selector options.
- */
-const toBudgetOptions = (budgets: Budget[], language: string): SelectOption[] =>
-    budgets.map((budget) => {
-        const category = budget.category ?? null;
-        return {
-            id: budget.id,
-            label: category ? categoryLabel(category, language) : 'Budget',
-            iconName: categoryIconName(category, 'expense'),
-        };
-    });
-
-/**
  * Render the Add Transaction screen and own its data flow.
  *
  * @returns {JSX.Element} The add transaction screen.
@@ -134,6 +86,7 @@ const AddTransactionRoute = () => {
     const editId = params.id;
     const { categories, budgets, loading, error, reload } = useTransactionFormOptions();
     const [editTransaction, setEditTransaction] = useState<TransactionRecord | null>(null);
+    const [selectedCategoryId, setSelectedCategoryId] = useState('');
     const [kind, setKind] = useState<TransactionKind>('expense');
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
@@ -176,6 +129,7 @@ const AddTransactionRoute = () => {
     useEffect(() => {
         if (!editTransaction) return;
         setKind(editTransaction.transType === 'INCOME' ? 'income' : 'expense');
+        setSelectedCategoryId(editTransaction.categoryId ?? '');
         setMerchant(editTransaction.merchant ?? {});
         setItems(editTransaction.items ?? []);
     }, [editTransaction]);
@@ -190,8 +144,11 @@ const AddTransactionRoute = () => {
         [categories, kind, language],
     );
     const budgetOptions = useMemo(
-        () => toBudgetOptions(budgets, language),
-        [budgets, language],
+        () => toBudgetOptions(
+            filterBudgetsForCategory(budgets, selectedCategoryId),
+            language,
+        ),
+        [budgets, language, selectedCategoryId],
     );
 
     const categorySetter = useRef<(id: string) => void>(() => {});
@@ -284,6 +241,10 @@ const AddTransactionRoute = () => {
      */
     const handleSave = async (draft: TransactionDraft): Promise<void> => {
         setFormError(null);
+        if (editId && !editTransaction) {
+            setFormError(t('Transaction not found.'));
+            return;
+        }
         const validation = validateTransactionForm(
             {
                 amount: draft.amount,
@@ -315,18 +276,15 @@ const AddTransactionRoute = () => {
         try {
             const dateISO = localDateToISO(draft.date);
             if (editId) {
-                await transactionDataSource.update(editId, {
-                    amount: draft.amount,
-                    title: draft.title,
-                    transType: type,
-                    category: category.name,
-                    categoryId: category.id,
-                    description: draft.description.trim() || null,
-                    transactionDate: dateISO,
-                    budgetId: draft.budgetId ?? null,
-                    merchant: draft.merchant ?? merchant,
-                    items: draft.items ?? items,
-                });
+                const patch = buildEditTransactionPatch(
+                    editTransaction,
+                    draft,
+                    category,
+                    dateISO,
+                    draft.merchant ?? merchant,
+                    draft.items ?? items,
+                );
+                await transactionDataSource.update(editId, patch);
             } else {
                 await transactionDataSource.create({
                     amount: draft.amount,
@@ -334,6 +292,7 @@ const AddTransactionRoute = () => {
                     type,
                     category: category.name,
                     categoryId: category.id,
+                    currency,
                     description: draft.description.trim() || undefined,
                     date: dateISO,
                     budgetId: draft.budgetId ?? null,
@@ -382,7 +341,10 @@ const AddTransactionRoute = () => {
                 onItemsChange={setItems}
                 onBack={() => router.back()}
                 onRetryOptions={() => void reload()}
-                onKindChange={setKind}
+                onKindChange={(value) => {
+                    setKind(value);
+                    setSelectedCategoryId('');
+                }}
                 onChooseCategory={openCategory}
                 onChooseBudget={openBudget}
                 onChooseDate={openDate}
@@ -445,7 +407,10 @@ const AddTransactionRoute = () => {
                 options={categoryOptions}
                 selectedId={pendingCategoryId}
                 onClose={() => setCategoryModalOpen(false)}
-                onSelect={(id) => categorySetter.current(id)}
+                onSelect={(id) => {
+                    categorySetter.current(id);
+                    setSelectedCategoryId(id);
+                }}
             />
 
             <OptionSelectorModal

@@ -165,7 +165,7 @@ export const PlanningButton = ({
     </TouchableOpacity>
 );
 
-/** A screen shell with a white header, back/action slots, and a scroll body. */
+/** A screen shell with a navy header matching the main dashboard. */
 export const PlanningScreen = ({
     title,
     subtitle,
@@ -183,7 +183,7 @@ export const PlanningScreen = ({
 
     return (
     <View style={styles.page}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle="light-content" backgroundColor="#091525" />
         <View style={styles.header}>
             <View style={styles.headerRow}>
                 <View style={styles.headerSide}>
@@ -194,15 +194,15 @@ export const PlanningScreen = ({
                             accessibilityLabel={t('Back')}
                             style={styles.backButton}
                         >
-                            <PlanningIcon name="chevron-back" size={23} color={planningColors.text} />
+                            <PlanningIcon name="chevron-back" size={23} color="#FFFFFF" />
                         </TouchableOpacity>
                     ) : null}
                 </View>
                 <View style={styles.headerText}>
-                    <Text numberOfLines={1} style={planningStyles.title}>
+                    <Text numberOfLines={1} style={styles.headerTitle}>
                         {title}
                     </Text>
-                    <Text style={[planningStyles.muted, styles.subtitle]}>{subtitle}</Text>
+                    <Text style={styles.headerSubtitle}>{subtitle}</Text>
                 </View>
                 <View style={styles.headerSide}>
                     {onAction ? (
@@ -212,7 +212,7 @@ export const PlanningScreen = ({
                             accessibilityLabel={t('Add')}
                             style={styles.actionButton}
                         >
-                            <PlanningIcon name="plus" color={planningColors.emerald} />
+                            <PlanningIcon name="plus" color="#FFFFFF" />
                         </TouchableOpacity>
                     ) : null}
                 </View>
@@ -439,11 +439,9 @@ const styles = StyleSheet.create({
         color: planningColors.emerald,
     },
     header: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: '#091525',
         paddingHorizontal: 16,
         paddingVertical: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: '#E4EAF2',
     },
     headerRow: {
         flexDirection: 'row',
@@ -460,9 +458,17 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
     },
-    subtitle: {
+    headerTitle: {
+        fontSize: 24,
+        fontWeight: '800',
+        color: '#FFFFFF',
+        letterSpacing: -0.4,
+    },
+    headerSubtitle: {
         marginTop: 3,
         textAlign: 'center',
+        fontSize: 12,
+        color: '#9FB0C3',
     },
     backButton: {
         width: 40,
@@ -470,6 +476,9 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
+        backgroundColor: '#23364C',
+        borderWidth: 1,
+        borderColor: '#3C4D61',
     },
     actionButton: {
         width: 40,
@@ -477,7 +486,9 @@ const styles = StyleSheet.create({
         borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: planningColors.emeraldLight,
+        backgroundColor: '#23364C',
+        borderWidth: 1,
+        borderColor: '#3C4D61',
     },
     stat: {
         gap: 5,

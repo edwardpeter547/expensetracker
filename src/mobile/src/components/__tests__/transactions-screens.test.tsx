@@ -7,7 +7,7 @@
  */
 
 import { act, create } from 'react-test-renderer';
-import { Text, TextInput } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import type { ReactElement } from 'react';
 import i18n from '@/i18n';
 import {
@@ -137,6 +137,31 @@ describe('TransactionsScreen', () => {
         expect(text).toContain('Food');
         expect(text).toContain('$4');
         expect(text).toContain('.50');
+    });
+
+    /**
+     * The restored navy header must be present in the rendered host styles so
+     * Transactions and Add Transaction stay visually consistent with the
+     * main dashboard header.
+     */
+    it('renders the navy header background', () => {
+        const tree = render(
+            <TransactionsScreen
+                transactions={[]}
+                onBack={jest.fn()}
+                onAdd={jest.fn()}
+            />,
+        );
+
+        const hostStyles = tree.root
+            .findAllByType(View)
+            .flatMap((node) => {
+                const style = node.props.style;
+                return Array.isArray(style) ? style : [style];
+            })
+            .filter((style): style is Record<string, unknown> => Boolean(style));
+
+        expect(hostStyles.some((style) => style.backgroundColor === '#091525')).toBe(true);
     });
 
     it('renders French transaction list labels after switching language', async () => {
@@ -375,6 +400,92 @@ describe('AddTransactionScreen', () => {
         expect(budget.props.disabled).toBe(true);
     });
 
+    /**
+     * A budget cannot be chosen before a category exists, and the selector
+     * communicates that a category selection is the prerequisite.
+     */
+    it('disables the budget selector until a category is selected', () => {
+        const tree = render(
+            <AddTransactionScreen
+                categories={categories}
+                budgets={[]}
+                onBack={jest.fn()}
+                onSave={jest.fn()}
+            />,
+        );
+
+        const budget = tree.root.findByProps({
+            accessibilityLabel: 'Add to Budget (Optional)',
+        });
+        expect(budget.props.disabled).toBe(true);
+        expect(allText(tree)).toContain('Select a category first');
+    });
+
+    /**
+     * Changing to a category that no longer contains the selected budget must
+     * clear the stale assignment so it cannot leak into the outgoing draft.
+     */
+    it('clears an incompatible budget when the category changes', () => {
+        const onChooseCategory = jest.fn();
+        const onSave = jest.fn();
+        const categoryOptions = [
+            { id: 'sys.food', label: 'Food', iconName: 'restaurant-outline' as const },
+            { id: 'sys.transport', label: 'Transport', iconName: 'car-outline' as const },
+        ];
+        const initial = {
+            kind: 'expense' as const,
+            title: 'Lunch',
+            amount: '12.50',
+            categoryId: 'sys.food',
+            date: '2026-10-27',
+            description: 'Lunch',
+            budgetId: 'budget-1',
+        };
+        const budgets = [
+            { id: 'budget-1', label: 'Food', iconName: 'restaurant-outline' as const },
+        ];
+
+        const tree = render(
+            <AddTransactionScreen
+                initialValues={initial}
+                categories={categoryOptions}
+                budgets={budgets}
+                onBack={jest.fn()}
+                onSave={onSave}
+                onChooseCategory={onChooseCategory}
+            />,
+        );
+
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Category' }).props.onPress();
+        });
+
+        expect(onChooseCategory).toHaveBeenCalledTimes(1);
+        const [, , setCategoryId] = onChooseCategory.mock.calls[0];
+
+        act(() => {
+            setCategoryId('sys.transport');
+            tree.update(
+                <AddTransactionScreen
+                    initialValues={initial}
+                    categories={categoryOptions}
+                    budgets={[]}
+                    onBack={jest.fn()}
+                    onSave={onSave}
+                    onChooseCategory={onChooseCategory}
+                />,
+            );
+        });
+
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Save Transaction' }).props.onPress();
+        });
+
+        expect(onSave).toHaveBeenCalledWith(
+            expect.objectContaining({ categoryId: 'sys.transport', budgetId: null }),
+        );
+    });
+
     it('renders edit mode with prepopulated values and Save Changes', () => {
         const tree = render(
             <AddTransactionScreen
@@ -395,6 +506,116 @@ describe('AddTransactionScreen', () => {
         expect(text).toContain('Edit Transaction');
         expect(text).toContain('Save Changes');
         expect(tree.root.findByProps({ value: '12.50' })).toBeTruthy();
+    });
+
+    /**
+     * The budget selector must hand its state setter to the host and the
+     * selected budget id must be emitted with the draft.
+     */
+    it('submits the budget id selected through the budget selector', () => {
+        const onChooseBudget = jest.fn();
+        const onSave = jest.fn();
+        const budgets = [
+            { id: 'budget-1', label: 'Food', iconName: 'restaurant-outline' as const },
+        ];
+        const tree = render(
+            <AddTransactionScreen
+                initialValues={{
+                    title: 'Lunch',
+                    amount: '12.50',
+                    categoryId: 'sys.food',
+                }}
+                categories={categories}
+                budgets={budgets}
+                onBack={jest.fn()}
+                onSave={onSave}
+                onChooseBudget={onChooseBudget}
+            />,
+        );
+
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Add to Budget (Optional)' }).props.onPress();
+        });
+
+        expect(onChooseBudget).toHaveBeenCalledTimes(1);
+        const [options, , setBudgetId] = onChooseBudget.mock.calls[0];
+        expect(options).toEqual(budgets);
+
+        act(() => {
+            setBudgetId('budget-1');
+        });
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Save Transaction' }).props.onPress();
+        });
+
+        expect(onSave).toHaveBeenCalledWith(
+            expect.objectContaining({ budgetId: 'budget-1' }),
+        );
+    });
+
+    /**
+     * Explicit budget assignment is optional: a create draft without a
+     * selection must still save with a null budget id.
+     */
+    it('submits a null budget id when no budget is selected', () => {
+        const onSave = jest.fn();
+        const tree = render(
+            <AddTransactionScreen
+                initialValues={{
+                    title: 'Lunch',
+                    amount: '12.50',
+                    categoryId: 'sys.food',
+                }}
+                categories={categories}
+                budgets={[]}
+                onBack={jest.fn()}
+                onSave={onSave}
+            />,
+        );
+
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Save Transaction' }).props.onPress();
+        });
+
+        expect(onSave).toHaveBeenCalledWith(
+            expect.objectContaining({ budgetId: null }),
+        );
+    });
+
+    /**
+     * Edit mode must preserve an existing budget assignment so the selected
+     * budget id is submitted with the update rather than dropped.
+     */
+    it('preserves an existing budget id when editing a transaction', () => {
+        const onSave = jest.fn();
+        const tree = render(
+            <AddTransactionScreen
+                mode="edit"
+                initialValues={{
+                    kind: 'expense',
+                    title: 'Lunch',
+                    amount: '12.50',
+                    categoryId: 'sys.food',
+                    date: '2026-10-27',
+                    description: 'Lunch',
+                    budgetId: 'budget-1',
+                }}
+                categories={categories}
+                budgets={[
+                    { id: 'budget-1', label: 'Food', iconName: 'restaurant-outline' as const },
+                ]}
+                onBack={jest.fn()}
+                onSave={onSave}
+            />,
+        );
+
+        act(() => {
+            tree.root.findByProps({ accessibilityLabel: 'Save Changes' }).props.onPress();
+        });
+
+        expect(onSave).toHaveBeenCalledWith(
+            expect.objectContaining({ budgetId: 'budget-1' }),
+        );
     });
 
     /**

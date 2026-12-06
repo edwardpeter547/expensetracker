@@ -177,7 +177,7 @@ const PlanningDashboard = ({
                             language={language}
                             style={{ color: planningColors.emerald, fontWeight: '700', fontSize: 14 }}
                         />
-                        {' '}{t('remainingLabel')}
+                        {' '}{t('left')}
                     </Text>
                 </View>
             </PlanningCard>

@@ -22,6 +22,7 @@ jest.mock('@/hooks/useTheme', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('@/hooks/useCategories', () => ({ useCategories: jest.fn() }));
 jest.mock('@/contexts/LocaleContext', () => ({ useLocale: jest.fn() }));
 jest.mock('@/contexts/AppLockContext', () => ({ useAppLock: jest.fn() }));
+jest.mock('@/contracts', () => ({ isDemoMode: true }));
 jest.mock('@/security/biometrics', () => ({
     getBiometricCapability: jest.fn(() => Promise.reject(new Error('unavailable'))),
 }));

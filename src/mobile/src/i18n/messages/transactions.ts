@@ -97,6 +97,7 @@ const messages: MessageCatalogue = {
     "Edit Transaction": { "en": "Edit Transaction", "fr": "Modifier la transaction" },
     "Category": { "en": "Category", "fr": "Catégorie" },
     "Select a category": { "en": "Select a category", "fr": "Sélectionner une catégorie" },
+    "Select a category first": { "en": "Select a category first", "fr": "Sélectionnez d'abord une catégorie" },
     "Date": { "en": "Date", "fr": "Date" },
     "Transaction Details": { "en": "Transaction Details", "fr": "Détails de la transaction" },
     "Transaction not found.": { "en": "Transaction not found.", "fr": "Transaction introuvable." },

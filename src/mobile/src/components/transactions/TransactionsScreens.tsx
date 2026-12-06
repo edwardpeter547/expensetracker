@@ -164,13 +164,13 @@ const Header = ({
     return (
     <View style={styles.header}>
         <Pressable accessibilityLabel={tx('Back')} onPress={onBack} style={styles.headerSide}>
-            <Ionicons name="chevron-back" size={22} color={C.ink} />
+            <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </Pressable>
         <Text style={styles.headerTitle}>{title}</Text>
         <View style={styles.headerSide}>
             {onSearch && (
                 <Pressable accessibilityLabel={tx('Search')} onPress={onSearch}>
-                    <Ionicons name="search-outline" size={21} color={C.ink} />
+                    <Ionicons name="search-outline" size={21} color="#FFFFFF" />
                 </Pressable>
             )}
         </View>
@@ -333,7 +333,7 @@ export function TransactionsScreen({
 
     return (
         <View style={[styles.screen, { marginTop: -insets.top, paddingTop: insets.top }]}>
-            <StatusBar style="dark" />
+            <StatusBar style="light" />
             <Header
                 title={tx('Transactions')}
                 onBack={onBack}
@@ -624,9 +624,23 @@ export function AddTransactionScreen({
     const scrollRef = useRef<ScrollView>(null);
     const [formOffset, setFormOffset] = useState(0);
     const [detailsOffset, setDetailsOffset] = useState(0);
+    const previousCategoryId = useRef(categoryId);
 
     const category = categories.find((option) => option.id === categoryId);
     const budget = budgets.find((option) => option.id === budgetId);
+
+    /**
+     * Clear a selected budget when the user changes to a category that no
+     * longer contains it. The guard skips the initial mount and asynchronous
+     * option refreshes so an existing edit-mode association is never dropped.
+     */
+    useEffect(() => {
+        if (previousCategoryId.current === categoryId) return;
+        previousCategoryId.current = categoryId;
+        if (!optionsLoading && budgetId && !budgets.some((option) => option.id === budgetId)) {
+            setBudgetId(null);
+        }
+    }, [budgetId, budgets, categoryId, optionsLoading]);
 
     /**
      * Expand Additional Details automatically when an edit loads with existing
@@ -741,7 +755,7 @@ export function AddTransactionScreen({
             style={[styles.screen, { marginTop: -insets.top, paddingTop: insets.top }]}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-            <StatusBar style="dark" />
+            <StatusBar style="light" />
             <Header title={mode === 'edit' ? tx('Edit Transaction') : tx('Add Transaction')} onBack={onBack} />
             <ScrollView
                 ref={scrollRef}
@@ -858,8 +872,12 @@ export function AddTransactionScreen({
 
                     <SelectField
                         label={tx('Add to Budget (Optional)')}
-                        value={budget?.label || tx('Select a budget')}
-                        disabled={optionsLoading || kind === 'income'}
+                        value={
+                            categoryId
+                                ? budget?.label || tx('Select a budget')
+                                : tx('Select a category first')
+                        }
+                        disabled={optionsLoading || kind === 'income' || !categoryId}
                         onPress={() => onChooseBudget?.(budgets, budgetId, setBudgetId)}
                     />
 
@@ -919,16 +937,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 22,
-        backgroundColor: C.white,
-        borderBottomWidth: 1,
-        borderBottomColor: C.line,
+        backgroundColor: '#091525',
     },
     headerSide: { width: 28, alignItems: 'center' },
     headerTitle: {
         fontSize: T.screenTitle,
         fontWeight: T.screenTitleWeight,
         letterSpacing: T.screenTitleLetterSpacing,
-        color: C.ink,
+        color: '#FFFFFF',
     },
     segmented: {
         marginHorizontal: 20,
