@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
     parseMetroHost,
+    resolveDemoMode,
     resolveApiBaseUrl,
 } from '../config.resolver.ts';
 
@@ -116,5 +117,25 @@ describe('resolveApiBaseUrl', () => {
         assert.equal(parseMetroHost('192.168.1.20:8081'), '192.168.1.20');
         assert.equal(parseMetroHost('  10.0.0.5:8081  '), '10.0.0.5');
         assert.equal(parseMetroHost(undefined), undefined);
+    });
+
+    test('resolveDemoMode enables demo only for explicit true values', () => {
+        assert.equal(resolveDemoMode('true'), true);
+        assert.equal(resolveDemoMode('TRUE'), true);
+        assert.equal(resolveDemoMode('1'), true);
+        assert.equal(resolveDemoMode(true), true);
+        assert.equal(resolveDemoMode(1), true);
+    });
+
+    test('resolveDemoMode selects API mode for false, absent, and invalid values', () => {
+        assert.equal(resolveDemoMode('false'), false);
+        assert.equal(resolveDemoMode('0'), false);
+        assert.equal(resolveDemoMode(false), false);
+        assert.equal(resolveDemoMode(0), false);
+        assert.equal(resolveDemoMode(undefined), false);
+        assert.equal(resolveDemoMode(''), false);
+        assert.equal(resolveDemoMode('yes'), false);
+        assert.equal(resolveDemoMode('demo'), false);
+        assert.equal(resolveDemoMode(null), false);
     });
 });

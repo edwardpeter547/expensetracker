@@ -11,6 +11,8 @@ import type { PlanningIconSource } from '@/components/planning/planningTheme';
 /** A category budget card in the Planning workspace. */
 export interface PlanningBudget {
     id: string;
+    /** Backend category id used to match this budget's transactions. */
+    categoryId: string;
     name: string;
     /** Amount spent in the current period. */
     spent: number;

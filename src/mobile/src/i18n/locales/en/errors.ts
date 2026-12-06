@@ -49,8 +49,12 @@ export default {
     },
     budget: {
         alreadyExists: 'A budget already exists for this category and period',
+        categoryMismatch: 'This budget does not belong to the selected category',
+        currencyMismatch: 'This budget uses a different currency than the transaction',
+        inactive: 'This budget is no longer active',
         limitExceeded: 'Budget limit exceeded',
         notFound: 'Budget not found',
+        typeMismatch: 'Only expense transactions can be assigned to a budget',
     },
     category: {
         alreadyExists: 'Category already exists',

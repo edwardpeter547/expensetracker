@@ -8,11 +8,33 @@
 
 export const DEFAULT_API_PORT = 7001;
 export const API_PREFIX = '/api/v1';
+export const DEFAULT_DEMO_MODE = false;
 
 /**
  * Supported application environments.
  */
 export type ApiEnvironment = 'development' | 'staging' | 'production';
+
+/**
+ * Parse the environment-provided Demo/API data-source switch.
+ *
+ * Expo exposes `EXPO_PUBLIC_*` values as strings, so the value is parsed
+ * explicitly instead of relying on JavaScript truthiness. Only `true` and
+ * `1` (case-insensitive) enable Demo mode; `false`, `0`, missing, and invalid
+ * values all resolve to API mode. This fails closed so a production build
+ * can never accidentally render demo fixtures.
+ *
+ * @param {unknown} value The raw `EXPO_PUBLIC_DEMO_MODE` value.
+ * @returns {boolean} True only for an explicit true/1 value.
+ */
+export const resolveDemoMode = (value: unknown): boolean => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value !== 0;
+    if (typeof value !== 'string') return DEFAULT_DEMO_MODE;
+
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+};
 
 /**
  * Inputs needed to resolve the API base URL.

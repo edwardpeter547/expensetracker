@@ -23,6 +23,7 @@ import {
     PLANNING_DEMO_INCOME,
     PLANNING_DEMO_INSIGHT_CATEGORIES,
     PLANNING_TOOLS,
+    withDemoBudgetSpending,
 } from '@/offline/planningDemo';
 import {
     DEMO_RECURRING_DRAFT,
@@ -54,14 +55,14 @@ import {
     addDemoTransaction,
     deleteDemoCategory,
     deleteDemoTransaction,
-    DEMO_BUDGETS,
     getDemoCategories,
     getDemoTransaction,
     getDemoTransactions,
     updateDemoCategory,
     updateDemoTransaction,
 } from '@/offline/transactionsDemo';
-import type { Category } from '@/types/transaction';
+import type { PlanningBudget } from '@/types/planning';
+import type { Budget, Category } from '@/types/transaction';
 import type {
     BudgetDataSource,
     CategoryDataSource,
@@ -122,16 +123,65 @@ export const demoCategoryDataSource: CategoryDataSource = {
     },
 };
 
-/** Raw budget adapter returning the demo budget fixtures. */
+/**
+ * Map a mutable demo Planning budget into the raw budget shape consumed by
+ * the transaction and recurring-transaction forms.
+ *
+ * The transaction budget dropdown and the Planning budget list intentionally
+ * read the same store, so a budget created in Planning is immediately
+ * available for transaction selection without an app restart.
+ *
+ * @param {PlanningBudget} budget The Planning budget to map.
+ * @returns {Budget} The raw budget view.
+ */
+const mapDemoPlanningBudgetToBudget = (budget: PlanningBudget): Budget => {
+    const category = getDemoCategories().find((item) => item.id === budget.categoryId) ?? null;
+    const spent = Math.max(0, budget.spent);
+    const limit = Math.max(0, budget.limit);
+
+    return {
+        id: budget.id,
+        amount: String(limit),
+        currency: 'USD',
+        period: 'MONTHLY',
+        startDate: new Date().toISOString(),
+        endDate: null,
+        alertThreshold: 80,
+        isActive: true,
+        userId: 1,
+        categoryId: budget.categoryId,
+        category,
+        spent: String(spent),
+        remaining: String(limit - spent),
+        percentage: limit > 0 ? Math.round((spent / limit) * 100) : 0,
+        isOverBudget: spent > limit,
+    };
+};
+
+/**
+ * Raw budget adapter backed by the same mutable store as Planning budgets.
+ *
+ * Deriving this list from `getDemoPlanningBudgets` prevents the transaction
+ * dropdown from silently diverging from the Planning list when a budget is
+ * created in demo mode.
+ */
 export const demoBudgetDataSource: BudgetDataSource = {
-    list: async () => DEMO_BUDGETS,
+    list: async () =>
+        withDemoBudgetSpending(getDemoPlanningBudgets()).map(mapDemoPlanningBudgetToBudget),
 };
 
 /** Planning budget adapter returning the demo Planning budget fixtures. */
 export const demoPlanningBudgetDataSource: PlanningBudgetDataSource = {
-    list: async () => getDemoPlanningBudgets(),
-    get: async (id) => getDemoPlanningBudget(id) ?? null,
-    create: async (name, limit) => addDemoPlanningBudget(name, limit),
+    list: async () => withDemoBudgetSpending(getDemoPlanningBudgets()),
+    get: async (id) => {
+        const budget = getDemoPlanningBudget(id);
+        return budget ? withDemoBudgetSpending([budget])[0] : null;
+    },
+    create: async (input) => {
+        const category = getDemoCategories().find((item) => item.id === input.categoryId);
+        if (!category) throw new Error('Category not found.');
+        return addDemoPlanningBudget(category.name, Number(input.amount), category.id);
+    },
 };
 
 /** Membership adapter returning the illustrative demo membership. */

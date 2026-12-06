@@ -9,6 +9,7 @@
 import { loadDashboardData } from '@/api/dashboard';
 import {
     createCategory,
+    createBudget,
     createTransaction,
     deleteCategory,
     deleteTransaction,
@@ -18,6 +19,7 @@ import {
     updateCategory,
     updateTransaction,
 } from '@/api/transactions';
+import { PLANNING_TOOLS } from '@/components/planning/planningTheme';
 import { mapBudgetToPlanningBudget } from '@/utils/planning';
 import type {
     BudgetDataSource,
@@ -70,9 +72,7 @@ export const apiPlanningBudgetDataSource: PlanningBudgetDataSource = {
         const budgets = (await fetchBudgets()).map(mapBudgetToPlanningBudget);
         return budgets.find((budget) => budget.id === id) ?? null;
     },
-    create: async () => {
-        throw new Error('Creating budgets is not available yet.');
-    },
+    create: async (input) => mapBudgetToPlanningBudget(await createBudget(input)),
 };
 
 /** Membership adapter. No membership endpoint exists yet, so it resolves null. */
@@ -148,7 +148,7 @@ export const apiRecurringDataSource: RecurringDataSource = {
 
 /** Planning adapter. Non-budget planning content is demo-only for now. */
 export const apiPlanningDataSource: PlanningDataSource = {
-    tools: async () => [],
+    tools: async () => [...PLANNING_TOOLS],
     summaries: async () => ({
         month: { budget: 0, spent: 0, saved: 0, goal: 0, change: 0 },
         last: { budget: 0, spent: 0, saved: 0, goal: 0, change: 0 },

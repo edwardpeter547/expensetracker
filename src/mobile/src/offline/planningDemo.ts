@@ -17,25 +17,17 @@ import type {
     PlanningInsightCategory,
     PlanningPeriodKey,
     PlanningPeriodSummary,
-    PlanningTool,
 } from '@/types/planning';
+import { getDemoTransactions } from '@/offline/transactionsDemo';
 
-/** The six approved Planning tools, in dashboard order. */
-export const PLANNING_TOOLS: readonly PlanningTool[] = [
-    { key: 'budgets', name: 'Budgets', desc: 'Manage your spending limits', icon: 'wallet', color: '#148D63', bg: '#E5F7ED' },
-    { key: 'goals', name: 'Savings Goals', desc: 'Save for what matters', icon: 'target', color: '#4D85E8', bg: '#EAF1FF' },
-    { key: 'insights', name: 'Insights', desc: 'Understand your finances', icon: 'chart-no-axes-combined', color: '#9861DC', bg: '#F3EBFE' },
-    { key: 'monthly-plan', name: 'Monthly Plan', desc: 'Plan income and expenses', icon: 'calendar-days', color: '#E5963B', bg: '#FFF2E1' },
-    { key: 'cash-flow', name: 'Cash Flow', desc: "See what's coming", icon: 'trending-up', color: '#148E8C', bg: '#E4F6F4' },
-    { key: 'planned-expenses', name: 'Planned Expenses', desc: 'Prepare for future costs', icon: 'shopping-bag', color: '#D45A8C', bg: '#FFF0F6' },
-];
+export { PLANNING_TOOLS } from '@/components/planning/planningTheme';
 
 /** Initial demo budgets matching the approved handoff. */
 export const PLANNING_DEMO_BUDGETS: PlanningBudget[] = [
-    { id: 'food', name: 'Food & Drinks', spent: 450, limit: 600, color: '#F3A046', bg: '#FFF0DF', icon: 'utensils' },
-    { id: 'transport', name: 'Transportation', spent: 240, limit: 400, color: '#5689ED', bg: '#EAF1FF', icon: 'car-front' },
-    { id: 'shopping', name: 'Shopping', spent: 180, limit: 300, color: '#9D67E6', bg: '#F3EBFE', icon: 'shopping-bag' },
-    { id: 'entertainment', name: 'Entertainment', spent: 85, limit: 200, color: '#E55B99', bg: '#FFEAF3', icon: 'clapperboard' },
+    { id: 'demo-budget-food', categoryId: 'sys.food', name: 'Food & Drinks', spent: 450, limit: 600, color: '#F3A046', bg: '#FFF0DF', icon: 'utensils' },
+    { id: 'demo-budget-transport', categoryId: 'sys.transport', name: 'Transportation', spent: 240, limit: 400, color: '#5689ED', bg: '#EAF1FF', icon: 'car-front' },
+    { id: 'demo-budget-shopping', categoryId: 'sys.shopping', name: 'Shopping', spent: 180, limit: 300, color: '#9D67E6', bg: '#F3EBFE', icon: 'shopping-bag' },
+    { id: 'demo-budget-entertainment', categoryId: 'sys.entertainment', name: 'Entertainment', spent: 85, limit: 200, color: '#E55B99', bg: '#FFEAF3', icon: 'clapperboard' },
 ];
 
 /** Initial demo savings goals matching the approved handoff. */
@@ -106,15 +98,26 @@ let demoPlanningBudgets: PlanningBudget[] = [...PLANNING_DEMO_BUDGETS];
 export const getDemoPlanningBudgets = (): PlanningBudget[] => demoPlanningBudgets;
 
 /**
+ * Reset the mutable demo budget store back to the handoff fixtures.
+ *
+ * Useful for tests and for future demo-session resets.
+ */
+export const resetDemoPlanningBudgets = (): void => {
+    demoPlanningBudgets = [...PLANNING_DEMO_BUDGETS];
+};
+
+/**
  * Append a locally-created demo budget without touching the backend.
  *
  * @param {string} name The entered category name.
  * @param {number} limit The monthly limit.
+ * @param {string} categoryId The selected category id.
  * @returns {PlanningBudget} The created demo budget.
  */
-export const addDemoPlanningBudget = (name: string, limit: number): PlanningBudget => {
+export const addDemoPlanningBudget = (name: string, limit: number, categoryId: string): PlanningBudget => {
     const budget: PlanningBudget = {
         id: `demo-budget-${Date.now()}`,
+        categoryId,
         name: name.trim(),
         spent: 0,
         limit,
@@ -134,6 +137,43 @@ export const addDemoPlanningBudget = (name: string, limit: number): PlanningBudg
  */
 export const getDemoPlanningBudget = (id: string): PlanningBudget | undefined =>
     demoPlanningBudgets.find((budget) => budget.id === id);
+
+/**
+ * Sum explicit, expense-direction demo spending for one budget.
+ *
+ * Demo budget balances follow the same business rule as the backend: only
+ * transactions whose `budgetId` equals the budget id consume it. Unassigned
+ * category transactions do not contribute, even when their category matches.
+ *
+ * @param {string} budgetId The budget id.
+ * @returns {number} The explicitly assigned spending total.
+ */
+const demoSpendingForBudget = (budgetId: string): number =>
+    getDemoTransactions()
+        .filter(
+            (transaction) =>
+                transaction.transType === 'EXPENSE'
+                && transaction.budgetId === budgetId,
+        )
+        .reduce((total, transaction) => total + (Number(transaction.amount) || 0), 0);
+
+/**
+ * Overlay computed spending onto the shared demo budget store.
+ *
+ * The raw store is left untouched; only the returned view models carry the
+ * derived `spent` value, so transaction edits, deletions, and reassignments
+ * are reflected without mutating the fixture array.
+ *
+ * @param {PlanningBudget[]} budgets The budgets to augment.
+ * @returns {PlanningBudget[]} Budgets with transaction-derived spending.
+ */
+export const withDemoBudgetSpending = (
+    budgets: PlanningBudget[],
+): PlanningBudget[] =>
+    budgets.map((budget) => ({
+        ...budget,
+        spent: demoSpendingForBudget(budget.id),
+    }));
 
 /** Mutable demo goal store; starts from the handoff fixtures. */
 let demoPlanningGoals: PlanningGoal[] = [...PLANNING_DEMO_GOALS];

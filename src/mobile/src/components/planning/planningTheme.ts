@@ -87,6 +87,31 @@ export type PlanningGlyphName = keyof typeof Ionicons.glyphMap;
 /** Either a semantic Planning icon or a raw Ionicons glyph. */
 export type PlanningIconSource = PlanningIconName | PlanningGlyphName;
 
+/** One Planning tool card shown on the dashboard grid. */
+export interface PlanningToolEntry {
+    key: string;
+    name: string;
+    desc: string;
+    icon: PlanningIconName;
+    color: string;
+    bg: string;
+}
+
+/**
+ * The six approved Planning tools, in dashboard order.
+ *
+ * These are static navigation entries rather than financial data, so both the
+ * demo and API-backed planning data sources expose the same list.
+ */
+export const PLANNING_TOOLS: readonly PlanningToolEntry[] = [
+    { key: 'budgets', name: 'Budgets', desc: 'Manage your spending limits', icon: 'wallet', color: '#148D63', bg: '#E5F7ED' },
+    { key: 'goals', name: 'Savings Goals', desc: 'Save for what matters', icon: 'target', color: '#4D85E8', bg: '#EAF1FF' },
+    { key: 'insights', name: 'Insights', desc: 'Understand your finances', icon: 'chart-no-axes-combined', color: '#9861DC', bg: '#F3EBFE' },
+    { key: 'monthly-plan', name: 'Monthly Plan', desc: 'Plan income and expenses', icon: 'calendar-days', color: '#E5963B', bg: '#FFF2E1' },
+    { key: 'cash-flow', name: 'Cash Flow', desc: "See what's coming", icon: 'trending-up', color: '#148E8C', bg: '#E4F6F4' },
+    { key: 'planned-expenses', name: 'Planned Expenses', desc: 'Prepare for future costs', icon: 'shopping-bag', color: '#D45A8C', bg: '#FFF0F6' },
+];
+
 /**
  * Format a Planning amount with the user's active locale and currency.
  *
